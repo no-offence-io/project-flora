@@ -105,8 +105,18 @@ export function Checkbox({ label, ...props }: { label: string } & React.InputHTM
 }
 
 /**
+ * A Norwegian box that stays out of the way: hidden until the form's "Norwegian versions" box
+ * (class `show-norwegian`) is ticked. The form is the group (`group/product`). A hidden box is
+ * still sent with the form, so what it holds is kept.
+ */
+export const QUIET_NORWEGIAN = "hidden min-w-0 flex-1 group-has-[.show-norwegian:checked]/product:block";
+
+/**
  * One text in two languages, side by side on desktop. English is the fallback the site shows when
  * Norwegian is empty, so it's the one marked required when the field is.
+ *
+ * With `quietNorwegian` the text is written once, across the full width, and the Norwegian box
+ * only appears when the form asks for Norwegian versions (see QUIET_NORWEGIAN).
  */
 export function Bilingual({
   name,
@@ -116,6 +126,7 @@ export function Bilingual({
   multiline = false,
   required = false,
   rows,
+  quietNorwegian = false,
 }: {
   name: string;
   label: string;
@@ -124,8 +135,23 @@ export function Bilingual({
   multiline?: boolean;
   required?: boolean;
   rows?: number;
+  quietNorwegian?: boolean;
 }) {
   const Control = multiline ? Textarea : Input;
+  if (quietNorwegian) {
+    return (
+      <div className="min-w-0 flex flex-col gap-[12px] md:flex-row md:gap-[24px]">
+        <Labelled label={label} className="flex-1">
+          <Control name={`${name}.en`} defaultValue={en} required={required} rows={rows} />
+        </Labelled>
+        <div className={QUIET_NORWEGIAN}>
+          <Labelled label={`${label}, Norsk`}>
+            <Control name={`${name}.no`} defaultValue={no} rows={rows} placeholder="Leave empty to show the English" />
+          </Labelled>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="min-w-0 flex flex-col gap-[6px]">
       <span className="font-gotham text-[11px] leading-normal text-black">{label}</span>

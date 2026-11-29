@@ -13,6 +13,8 @@ import VintageHero from "@/components/vintage-hero";
 import { getProduct, getProducts, getSizingSettings, getVintageCard, getVintageProducts } from "@/lib/catalog";
 import { isSoldOut } from "@/lib/catalog-types";
 import { LIFESTYLE_PHOTOS, toSlideshowProduct } from "@/lib/catalog-types";
+import { sharingFirst } from "@/lib/categories";
+import { priceRange } from "@/lib/colour-prices";
 import { getT } from "@/lib/i18n-server";
 import { mediaStyle } from "@/lib/media-transform";
 
@@ -36,8 +38,10 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
 
   // A vintage piece keeps company with the other vintage pieces; the collection with the collection.
   const all = product.vintage ? await getVintageProducts() : await getProducts();
-  const related = all.filter((item) => item.slug !== product.slug).map(toSlideshowProduct);
-  // Structured data so search results and shared links carry price and availability.
+  // "You may also like": the rest of the shop, the pieces that share a category with this one first.
+  const related = sharingFirst(all.filter((item) => item.slug !== product.slug), product).map(toSlideshowProduct);
+  // Structured data so search results and shared links carry price and availability. A piece whose colours cost differently is listed at its lowest price.
+  const lowestOre = priceRange(product).fromOre;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -49,10 +53,10 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
     offers: {
       "@type": "Offer",
       priceCurrency: "NOK",
-      price: (product.priceOre / 100).toFixed(2),
+      price: (lowestOre / 100).toFixed(2),
       availability: isSoldOut(product) ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
       itemCondition: product.vintage ? "https://schema.org/UsedCondition" : "https://schema.org/NewCondition",
-      priceSpecification: { "@type": "PriceSpecification", price: (product.priceOre / 100).toFixed(2), priceCurrency: "NOK", valueAddedTaxIncluded: true },
+      priceSpecification: { "@type": "PriceSpecification", price: (lowestOre / 100).toFixed(2), priceCurrency: "NOK", valueAddedTaxIncluded: true },
     },
   };
 
@@ -61,6 +65,8 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
     // Every attached photo, the one on the card included: a photo wrapped round a turning glass block is a hard read.
     const more = product.images;
     return (
+      // The colour chosen further down is shared with the price under the card, which follows it.
+      <ProductColourProvider>
       <div className="flex flex-col gap-[60px] pb-[60px] md:gap-[120px] md:pb-[120px]">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         {/* Top screen: the piece turning in the middle of a white screen, then everything about it in one centred column. */}
@@ -91,6 +97,7 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
           <ProductsSlideshow title={t("product.alsoLike")} products={related} seeAllHref="/vintage" />
         </div>
       </div>
+      </ProductColourProvider>
     );
   }
 

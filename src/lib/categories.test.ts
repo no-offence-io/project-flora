@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryLabel, checkCategories, DEFAULT_CATEGORIES, labelFor, newCategoryId, parseCategories, toStored } from "./categories";
+import { categoriesOf, categoryLabel, checkCategories, childrenOf, chosenCategories, cleanTags, countByCategory, DEFAULT_CATEGORIES, foundUnder, inShownOrder, labelFor, newCategoryId, parseCategories, sharingFirst, toStored, withChildren } from "./categories";
 
 const names = (en: string, no?: string) => [{ _key: "en", value: en }, ...(no ? [{ _key: "no", value: no }] : [])];
 const ok = (r: ReturnType<typeof checkCategories>) => { if ("error" in r) throw new Error(r.error); return r.categories; };
@@ -106,5 +106,105 @@ describe("checkCategories", () => {
     expect(err(checkCategories([{ id: "", en: " ", no: " " }], {}, existing))).toBe("The shop needs at least one category.");
     expect(err(checkCategories(Array.from({ length: 31 }, (_, i) => ({ id: "", en: `C${i}`, no: `K${i}` })), {}, existing))).toMatch(/more than 30/);
     expect(err(checkCategories([{ id: "", en: "x".repeat(41), no: "y" }], {}, existing))).toMatch(/too long/);
+  });
+});
+
+
+describe("a product's categories", () => {
+  it("reads a list, or the single category a product had before", () => {
+    expect(categoriesOf({ categories: ["Bags", "Accessories"] })).toEqual(["Bags", "Accessories"]);
+    expect(categoriesOf({ category: "Tops" })).toEqual(["Tops"]);
+    expect(categoriesOf({ categories: [], category: "Tops" })).toEqual(["Tops"]);
+    // The list wins once there is one.
+    expect(categoriesOf({ categories: ["Bags"], category: "Tops" })).toEqual(["Bags"]);
+  });
+
+  it("drops repeats, blanks and junk", () => {
+    expect(categoriesOf({ categories: ["Bags", " Bags ", "", null, 7, "Tops"] })).toEqual(["Bags", "Tops"]);
+    expect(categoriesOf({})).toEqual([]);
+    expect(categoriesOf(null)).toEqual([]);
+  });
+
+  it("counts a product once in each of its categories", () => {
+    expect(countByCategory([{ categories: ["Bags", "Accessories"] }, { category: "Accessories" }, { categories: ["Bags"] }, null])).toEqual({ Bags: 2, Accessories: 2 });
+  });
+
+  it("keeps what was ticked to categories that exist, in the shop's order", () => {
+    expect(chosenCategories(["Accessories", "Tops", "made-up"], DEFAULT_CATEGORIES)).toEqual(["Tops", "Accessories"]);
+    expect(chosenCategories([], DEFAULT_CATEGORIES)).toEqual([]);
+  });
+
+  it("puts products that share a category first, otherwise leaves the order alone", () => {
+    const p = (slug: string, ...categories: string[]) => ({ slug, categories });
+    const others = [p("skirt", "Skirts"), p("purse", "Bags", "Accessories"), p("top", "Tops"), p("ring", "Accessories")];
+    expect(sharingFirst(others, p("bag", "Bags", "Accessories")).map((x) => x.slug)).toEqual(["purse", "ring", "skirt", "top"]);
+    expect(sharingFirst(others, p("x", "Nothing")).map((x) => x.slug)).toEqual(["skirt", "purse", "top", "ring"]);
+  });
+});
+
+describe("cleanTags", () => {
+  it("splits, trims and keeps one of each", () => {
+    expect(cleanTags(["Bag, purse ", "  Leather\nveske", "bag", "PURSE"])).toEqual(["Bag", "purse", "Leather", "veske"]);
+    expect(cleanTags("cow; fringe,  hide")).toEqual(["cow", "fringe", "hide"]);
+  });
+  it("copes with nothing and with junk", () => {
+    expect(cleanTags(undefined)).toEqual([]);
+    expect(cleanTags([null, 3, " ", ",,"])).toEqual([]);
+  });
+  it("keeps to twenty words of thirty characters", () => {
+    expect(cleanTags(Array.from({ length: 40 }, (_, i) => `word${i}`))).toHaveLength(20);
+    expect(cleanTags(["x".repeat(80)])[0]).toHaveLength(30);
+  });
+});
+
+describe("sub-categories", () => {
+  const plus = { id: "plus", en: "+", no: "+" };
+  const list = [{ id: "Tops", en: "Tops", no: "Topper" }, plus, { id: "Bags", en: "Bags", no: "Vesker", parent: "plus" }, { id: "Jewelry", en: "Jewelry", no: "Smykker", parent: "plus" }];
+
+  it("keeps each sub-category after the category it is under, whatever order they arrive in", () => {
+    const mixed = [list[2], list[0], list[3], list[1]];
+    expect(inShownOrder(mixed).map((c) => c.id)).toEqual(["Tops", "plus", "Bags", "Jewelry"]);
+  });
+
+  it("goes one level deep and no further", () => {
+    // Bags is under plus, so nothing can be put under Bags; a parent that doesn't exist or is itself is dropped too.
+    const deep = inShownOrder([plus, { id: "Bags", en: "Bags", no: "Vesker", parent: "plus" }, { id: "Totes", en: "Totes", no: "Bærenett", parent: "Bags" }, { id: "Lost", en: "Lost", no: "Borte", parent: "nowhere" }, { id: "Self", en: "Self", no: "Selv", parent: "Self" }]);
+    expect(deep.find((c) => c.id === "Totes")?.parent).toBeUndefined();
+    expect(deep.find((c) => c.id === "Lost")?.parent).toBeUndefined();
+    expect(deep.find((c) => c.id === "Self")?.parent).toBeUndefined();
+    expect(deep.find((c) => c.id === "Bags")?.parent).toBe("plus");
+  });
+
+  it("stores and reads the grouping", () => {
+    expect(parseCategories(toStored(list))).toEqual(list);
+  });
+
+  it("names a category of signs only", () => {
+    expect(newCategoryId("+", [])).toBe("plus");
+    expect(newCategoryId("+ more", [])).toBe("plus-more");
+  });
+
+  it("knows what is under a category, and where a product is found", () => {
+    expect(childrenOf(list, "plus").map((c) => c.id)).toEqual(["Bags", "Jewelry"]);
+    expect(withChildren(list, "plus")).toEqual(["plus", "Bags", "Jewelry"]);
+    expect(withChildren(list, "Tops")).toEqual(["Tops"]);
+    // A bag is found under "+" as well, without being ticked there.
+    expect(foundUnder(["Bags"], list)).toEqual(["Bags", "plus"]);
+    expect(foundUnder(["Tops", "Jewelry"], list)).toEqual(["Tops", "Jewelry", "plus"]);
+  });
+
+  it("takes the grouping from the dashboard's rows, new ones included", () => {
+    const rows = [
+      { key: "a", id: "Tops", en: "Tops", no: "Topper" },
+      { key: "new1", id: "", en: "+", no: "+" },
+      { key: "new2", id: "", en: "Bags", no: "Vesker", parentKey: "new1" },
+      { key: "new3", id: "", en: "Jewelry", no: "Smykker", parentKey: "new1" },
+    ];
+    expect(ok(checkCategories(rows, {}, DEFAULT_CATEGORIES.slice(0, 1)))).toEqual([{ id: "Tops", en: "Tops", no: "Topper" }, { id: "plus", en: "+", no: "+" }, { id: "Bags", en: "Bags", no: "Vesker", parent: "plus" }, { id: "Jewelry", en: "Jewelry", no: "Smykker", parent: "plus" }]);
+  });
+
+  it("makes sub-categories top-level when the one above them is taken out", () => {
+    const rows = [{ key: "Tops", id: "Tops", en: "Tops", no: "Topper" }, { key: "Bags", id: "Bags", en: "Bags", no: "Vesker", parentKey: "plus" }];
+    expect(ok(checkCategories(rows, {}, list))).toEqual([{ id: "Tops", en: "Tops", no: "Topper" }, { id: "Bags", en: "Bags", no: "Vesker" }]);
   });
 });

@@ -41,6 +41,8 @@ export const product = defineType({
       description: 'The id of one of the shop categories. They are managed in the dashboard (Categories), where each has a name in both languages.',
       validation: (rule) => rule.required(),
     }),
+    defineField({name: 'categories', title: 'Categories', description: 'Ids of every shop category it is in; the first is the main one above. Set from the dashboard.', type: 'array', of: [{type: 'string'}], group: 'content'}),
+    defineField({name: 'tags', title: 'Search words', description: 'Words a customer might search for. Never shown, only searched.', type: 'array', of: [{type: 'string'}], options: {layout: 'tags'}, group: 'content'}),
     defineField({
       name: 'description',
       title: 'Description',
@@ -154,6 +156,14 @@ export const product = defineType({
       initialValue: true,
     }),
     defineField({
+      name: 'weightGrams',
+      title: 'Weight, packed (grams)',
+      description: 'For shipping priced by weight. Empty counts as nothing.',
+      type: 'number',
+      group: 'pricing',
+      validation: (rule) => rule.integer().min(1).max(100000),
+    }),
+    defineField({
       name: 'vintage',
       title: 'Vintage piece',
       description: 'Shown on the Vintage page instead of the shop. Usually one of a kind: set "No size" and stock 1.',
@@ -212,6 +222,7 @@ export const product = defineType({
               type: 'string',
               validation: (rule) => rule.required().regex(/^#([0-9a-f]{3}){1,2}$/i, {name: 'hex colour'}),
             }),
+            defineField({name: 'priceOre', title: 'Own price (øre)', description: 'Only if this colour costs something else than the product. Empty means the product price.', type: 'number', validation: (rule) => rule.integer().min(1)}),
             defineField({name: 'image', title: 'Photo in this colour', type: 'localizedImage'}),
             defineField({name: 'photoKeys', title: 'Photos in this colour', description: 'Keys of the product photos that show this colour, main first. Picked on the dashboard.', type: 'array', of: [defineArrayMember({type: 'string'})], readOnly: true}),
           ],

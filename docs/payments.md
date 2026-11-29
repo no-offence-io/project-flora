@@ -92,9 +92,15 @@ until the live keys are in.
 All the maths is in `src/lib/pricing.ts`, which is pure and unit-tested. Prices are in øre, in NOK,
 with 25% VAT included in the listed price.
 
-- **Shipping** is set in the dashboard: a flat price, a free-shipping threshold, the countries
-  offered at checkout, and zones with their own price and threshold. The checkout sends the country
-  as soon as it is chosen, so the shipping line follows.
+- **Shipping** is set in the dashboard under Shipping: zones of countries, each with one price
+  for every parcel or rows by weight ("up to 500 g: 15 kr"), a free-shipping threshold per zone,
+  and the same for everywhere else (`src/lib/shipping-rates.ts`, pure and unit-tested). A parcel
+  costs the first row it fits under; heavier than the last row costs the last row. Its weight is the
+  products' packed weights times their quantities, read on the server like the prices. The checkout
+  sends the country as soon as it is chosen, so the shipping line follows.
+- **A colour can cost something else** than its product (`src/lib/colour-prices.ts`). The server
+  charges the chosen colour's own price when it has one, the made-to-measure extra on top; the shop
+  shows the lowest as "from" until a colour is chosen.
 - **Discount codes** are documents: a percentage, an amount or free shipping, with dates, a minimum
   order and a usage cap. The browser sends only the code; `src/lib/discounts.ts` decides what it is
   worth, and recording the order counts the use.

@@ -56,3 +56,45 @@ describe("shipping zones", () => {
     expect(computeTotals([{ unitPriceOre: 100_000, quantity: 1 }], rules, { country: "Germany" }).shippingOre).toBe(14_900);
   });
 });
+
+describe("shipping by weight", () => {
+  // Ida's rows for Norway; Sweden keeps one price; everywhere else has rows of its own.
+  const norway = [{ upToGrams: 500, shippingOre: 1_500 }, { upToGrams: 700, shippingOre: 1_700 }, { upToGrams: 1000, shippingOre: 2_000 }];
+  const rules: ShippingRules = {
+    ...DEFAULT_RULES,
+    rates: [{ upToGrams: 1000, shippingOre: 25_000 }, { upToGrams: 3000, shippingOre: 40_000 }],
+    zones: [{ name: "Norway", countries: ["Norway"], shippingOre: 9_900, freeShippingFromOre: 150_000, rates: norway }, { name: "Sweden", countries: ["Sweden"], shippingOre: 12_900, freeShippingFromOre: null }],
+  };
+  const one = [{ unitPriceOre: 50_000, quantity: 1 }];
+
+  it("prices a zone with rows by the parcel's weight", () => {
+    expect(computeTotals(one, rules, { country: "Norway", grams: 450 }).shippingOre).toBe(1_500);
+    expect(computeTotals(one, rules, { country: "Norway", grams: 650 }).shippingOre).toBe(1_700);
+    expect(computeTotals(one, rules, { country: "Norway", grams: 1_000 }).shippingOre).toBe(2_000);
+    expect(computeTotals(one, rules, { country: "Norway", grams: 4_000 }).shippingOre).toBe(2_000);
+  });
+
+  it("keeps one price in a zone without rows, whatever the weight", () => {
+    expect(computeTotals(one, rules, { country: "Sweden", grams: 4_000 }).shippingOre).toBe(12_900);
+  });
+
+  it("uses the rows for everywhere else for a country in no zone", () => {
+    expect(computeTotals(one, rules, { country: "Japan", grams: 1_500 }).shippingOre).toBe(40_000);
+    expect(computeTotals(one, rules, { country: "Japan", grams: 200 }).shippingOre).toBe(25_000);
+  });
+
+  it("still ships free above the zone's threshold, and with a free-shipping code", () => {
+    expect(computeTotals([{ unitPriceOre: 150_000, quantity: 1 }], rules, { country: "Norway", grams: 900 }).shippingOre).toBe(0);
+    expect(computeTotals(one, rules, { country: "Norway", grams: 900, discount: { code: "SHIP", kind: "shipping", value: 0, freeShipping: false } }).shippingOre).toBe(0);
+  });
+
+  it("adds the shipping into the total and the VAT share", () => {
+    const t = computeTotals(one, rules, { country: "Norway", grams: 650 });
+    expect(t.totalOre).toBe(51_700);
+    expect(t.vatIncludedOre).toBe(Math.round((51_700 * 0.25) / 1.25));
+  });
+
+  it("charges the lightest row when no weight is known", () => {
+    expect(computeTotals(one, rules, { country: "Norway" }).shippingOre).toBe(1_500);
+  });
+});

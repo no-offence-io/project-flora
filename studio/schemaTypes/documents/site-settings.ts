@@ -127,6 +127,14 @@ export const siteSettings = defineType({
       initialValue: 150000,
     }),
     defineField({
+      name: 'shippingRates',
+      title: 'Prices by weight, everywhere else',
+      description: 'Optional. For countries in no zone: a parcel costs the price of the first row it fits under. Empty means the flat price above. Set on the dashboard (Shipping).',
+      type: 'array',
+      group: 'shop',
+      of: [defineArrayMember({type: 'weightBand'})],
+    }),
+    defineField({
       name: 'shippingZones',
       title: 'Shipping zones',
       description: 'Countries with their own price. A country in no zone gets the flat price above.',
@@ -148,6 +156,13 @@ export const siteSettings = defineType({
             }),
             defineField({name: 'shippingOre', title: 'Shipping price (øre)', type: 'number', validation: (rule) => rule.required().integer().min(0)}),
             defineField({name: 'freeShippingFromOre', title: 'Free shipping from (øre)', description: 'Leave empty for never.', type: 'number', validation: (rule) => rule.integer().min(0)}),
+            defineField({
+              name: 'rates',
+              title: 'Prices by weight',
+              description: 'Optional. A parcel costs the price of the first row it fits under; heavier than the last row costs the last row. Set on the dashboard (Shipping).',
+              type: 'array',
+              of: [defineArrayMember({type: 'weightBand'})],
+            }),
           ],
           preview: {
             select: {name: 'name', countries: 'countries', shippingOre: 'shippingOre'},

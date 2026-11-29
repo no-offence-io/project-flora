@@ -34,7 +34,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const mail = await getEmailSettings();
   const closed = await isComingSoon();
   const measureSlots = [...(s.measurementFields ?? []), null];
-  const zoneSlots = [...(s.shippingZones ?? []), null];
   return (
     <>
       <div className="flex flex-col gap-[12px]">
@@ -185,27 +184,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Card>
           <Subheading>Shipping</Subheading>
           <div className="h-px w-full bg-black/25" />
-          <div className="flex flex-col gap-[24px] md:flex-row">
-            <Labelled label="Shipping (kr)" hint="For countries not in a zone below." className="flex-1"><Input name="shipping" inputMode="decimal" defaultValue={oreToKroner(s.shippingOre ?? 8900)} /></Labelled>
-            <Labelled label="Free shipping from (kr)" hint="Leave empty for never." className="flex-1"><Input name="freeShippingFrom" inputMode="decimal" defaultValue={oreToKroner(s.freeShippingFromOre ?? 150000)} /></Labelled>
-          </div>
-          <Labelled label="Countries we ship to" hint="One per line or comma-separated, as the checkout should list them. Leave empty for Norway, Sweden, Denmark, Finland, Germany, United Kingdom.">
-            <Textarea name="shipsTo" rows={3} defaultValue={(s.shipsTo ?? []).join("\n")} />
-          </Labelled>
-          <Muted>Zones — countries with their own price:</Muted>
-          <input type="hidden" name="zoneCount" value={zoneSlots.length} />
-          {zoneSlots.map((z, i) => (
-            <div key={z?._key ?? "new"} className="flex flex-col gap-[12px] border-t border-black/25 pt-[12px]">
-              <input type="hidden" name={`zoneKey_${i}`} value={z?._key ?? ""} />
-              <div className="flex flex-col gap-[12px] md:flex-row">
-                <Labelled label="Name" className="flex-1"><Input name={`zoneName_${i}`} defaultValue={z?.name ?? ""} placeholder={z ? "" : "e.g. Nordics"} /></Labelled>
-                <Labelled label="Shipping (kr)" className="md:w-[140px]"><Input name={`zonePrice_${i}`} inputMode="decimal" defaultValue={oreToKroner(z?.shippingOre)} /></Labelled>
-                <Labelled label="Free from (kr)" className="md:w-[140px]"><Input name={`zoneFreeFrom_${i}`} inputMode="decimal" defaultValue={oreToKroner(z?.freeShippingFromOre)} /></Labelled>
-              </div>
-              <Labelled label="Countries" hint="Comma-separated, spelled as in the list above."><Input name={`zoneCountries_${i}`} defaultValue={(z?.countries ?? []).join(", ")} /></Labelled>
-              {z && <Checkbox name={`zoneRemove_${i}`} label="Remove this zone" />}
-            </div>
-          ))}
+          <Muted>
+            Shipping prices, by country and by weight, and the countries the checkout offers have their own page: <TextLink href="/admin/shipping">Shipping</TextLink>.
+          </Muted>
         </Card>
 
         <Card>

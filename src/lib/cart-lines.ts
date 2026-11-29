@@ -1,6 +1,7 @@
 import type { QuotedLine } from "./checkout-schema";
 import type { ProductSize, Sizing } from "./catalog-types";
 import { translator, type Translate } from "./i18n";
+import { colourPriceOre } from "./colour-prices";
 
 /** The words for a refusal, in the customer's language; English where nobody says otherwise (the tests, mostly). */
 const ENGLISH = translator("en");
@@ -20,12 +21,14 @@ const shortOf = (t: Translate, name: string, available: number, size?: string) =
  * Stock: a product set not to count stock has no limit, whichever way it is sized.
  *
  * Colour: a product with colours needs one of them (by its English name); with a single colour,
- * that one is taken. A product without colours ignores whatever colour is sent.
+ * that one is taken. A product without colours ignores whatever colour is sent. A colour with a
+ * price of its own is charged at that price in place of the product's; the made-to-measure extra
+ * goes on top of whichever applies.
  *
  * The client's price is never consulted. Whatever it sent that doesn't belong to the chosen way of
  * sizing is dropped rather than carried into the order.
  */
-export type LineProduct = { name: string; priceOre: number; stock: number; sizing: Sizing; sizes: ProductSize[]; tailored: boolean; tailoredExtraOre: number; /** False: stock isn't counted for this product, so nothing limits the quantity. */ trackStock?: boolean; /** English colour names; empty when the product has no colours. */ colours?: string[] };
+export type LineProduct = { name: string; priceOre: number; stock: number; sizing: Sizing; sizes: ProductSize[]; tailored: boolean; tailoredExtraOre: number; /** False: stock isn't counted for this product, so nothing limits the quantity. */ trackStock?: boolean; /** English colour names; empty when the product has no colours. */ colours?: string[]; /** What a colour costs when that is not what the product costs: øre by English colour name. */ colourPrices?: Record<string, number> };
 export type LineRequest = { id: string; quantity: number; size?: string; colour?: string; measurements?: { label: string; value: string }[] };
 
 export function quoteLine(product: LineProduct, item: LineRequest, t: Translate = ENGLISH): { line: QuotedLine } | { error: string } {
@@ -38,6 +41,9 @@ export function quoteLine(product: LineProduct, item: LineRequest, t: Translate 
     if (!colour) return { error: t("err.chooseColour", { name: product.name }) };
   }
   const base = { id: item.id, name: product.name, quantity: item.quantity, ...(colour ? { colour } : {}) };
+  // The price of the colour bought, when it has one of its own. Only a real, positive whole number counts.
+  const own = colour !== undefined && product.colourPrices && Object.prototype.hasOwnProperty.call(product.colourPrices, colour) ? colourPriceOre(product.colourPrices[colour]) : undefined;
+  const priceOre = own ?? product.priceOre;
   const counted = product.trackStock !== false;
   const tooMany = (available: number, size?: string) => shortOf(t, product.name, available, size);
 
@@ -46,17 +52,17 @@ export function quoteLine(product: LineProduct, item: LineRequest, t: Translate 
       const size = product.sizes.find((s) => s.label === item.size);
       if (!size) return { error: t("err.chooseSize", { name: product.name }) };
       if (counted && item.quantity > size.stock) return { error: tooMany(size.stock, size.label) };
-      return { line: { ...base, unitPriceOre: product.priceOre, size: size.label } };
+      return { line: { ...base, unitPriceOre: priceOre, size: size.label } };
     }
     if (product.tailored && hasMeasurements) {
-      return { line: { ...base, unitPriceOre: product.priceOre + product.tailoredExtraOre, measurements: item.measurements, tailored: true } };
+      return { line: { ...base, unitPriceOre: priceOre + product.tailoredExtraOre, measurements: item.measurements, tailored: true } };
     }
     return { error: t(product.tailored ? "err.chooseSizeOrTailored" : "err.chooseSize", { name: product.name }) };
   }
 
   if (product.sizing === "measurements" && !hasMeasurements) return { error: t("err.addMeasurements", { name: product.name }) };
   if (counted && item.quantity > product.stock) return { error: tooMany(product.stock) };
-  return { line: { ...base, unitPriceOre: product.priceOre, ...(product.sizing === "measurements" ? { measurements: item.measurements } : {}) } };
+  return { line: { ...base, unitPriceOre: priceOre, ...(product.sizing === "measurements" ? { measurements: item.measurements } : {}) } };
 }
 
 

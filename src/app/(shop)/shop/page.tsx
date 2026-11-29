@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ShopPage() {
   const [products, home, vintage, vintagePage, categories, lang] = await Promise.all([getProducts(), getHomePage(), getVintageProducts(), getVintagePage(), getCategories(), getLanguage()]);
   // Each category by the name this visitor reads, with both names for the search to find it by.
-  const shown = categories.map((c) => ({ id: c.id, label: categoryLabel(c, lang), words: `${c.en} ${c.no}` }));
+  const shown = categories.map((c) => ({ id: c.id, en: c.en, no: c.no, label: categoryLabel(c, lang), words: `${c.en} ${c.no}`, ...(c.parent ? { parent: c.parent } : {}) }));
   return (
     <div className="flex flex-col gap-[60px] pb-[60px] md:gap-[120px] md:pb-[120px]">
       <div className="flex flex-col gap-[60px] md:gap-0">

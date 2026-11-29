@@ -8,7 +8,9 @@ import type { DropdownListItem } from "@/components/dropdown-list";
 import type { ScrollyValue } from "@/components/values-scrolly";
 import type { ProductSize, Sizing } from "./catalog-types";
 import { type Product, toImage, type SiteImage } from "./catalog-types";
-import { parseCategories, type Category } from "./categories";
+import { categoriesOf, cleanTags, parseCategories, type Category } from "./categories";
+import { colourPriceOre } from "./colour-prices";
+import { cleanBands, gramsOf } from "./shipping-rates";
 import { getLanguage, type Lang } from "./language";
 import { DEFAULT_RULES, type ShippingRules } from "./pricing";
 
@@ -26,9 +28,9 @@ const L = (field: string) => `coalesce(${field}[_key == $lang][0].value, ${field
 const IMG = (field: string) => `{ "src": ${field}.asset->url, "alt": ${L(`${field}.alt`)}, "scale": ${field}.scale, "x": ${field}.x, "y": ${field}.y }`;
 
 const PRODUCT_FIELDS = `
-  "slug": slug.current, category, "name": name[_key == "en"][0].value, priceOre, compareAtPriceOre, stock, sizing, "sizes": sizes[]{ label, stock }, tailored, tailoredExtraOre, trackStock, vintage, vintageLayout, "gif": gif.asset->url,
+  "slug": slug.current, category, categories, tags, "name": name[_key == "en"][0].value, priceOre, compareAtPriceOre, stock, sizing, "sizes": sizes[]{ label, stock }, tailored, tailoredExtraOre, trackStock, vintage, vintageLayout, "gif": gif.asset->url,
   "description": ${L("description")},
-  "colors": colors[]{ hex, "id": name[_key == "en"][0].value, "name": ${L("name")}, "image": ${IMG("image")}, photoKeys },
+  "colors": colors[]{ hex, priceOre, "id": name[_key == "en"][0].value, "name": ${L("name")}, "image": ${IMG("image")}, photoKeys },
   "images": images[]{ "key": _key, "src": asset->url, "alt": ${L("alt")}, scale, x, y },
   "specs": specs[]{ "label": ${L("label")}, "value": ${L("value")}, emphasis, expandable, hideOnMobile }
 `;
@@ -39,10 +41,10 @@ const PRODUCT_QUERY = defineQuery(`*[_type == "product" && slug.current == $slug
 
 type RawImage = { key?: string | null; src?: string | null; alt?: string | null; scale?: number | null; x?: number | null; y?: number | null };
 type RawProduct = {
-  slug: string; category?: string | null; name?: string | null; priceOre?: number | null; compareAtPriceOre?: number | null; stock?: number | null;
+  slug: string; category?: string | null; categories?: (string | null)[] | null; tags?: (string | null)[] | null; name?: string | null; priceOre?: number | null; compareAtPriceOre?: number | null; stock?: number | null;
   sizing?: string | null; sizes?: { label?: string | null; stock?: number | null }[] | null; tailored?: boolean | null; tailoredExtraOre?: number | null; trackStock?: boolean | null; vintage?: boolean | null; vintageLayout?: string | null; gif?: string | null;
   description?: string | null;
-  colors?: { hex?: string | null; id?: string | null; name?: string | null; image?: RawImage | null; photoKeys?: (string | null)[] | null }[] | null;
+  colors?: { hex?: string | null; priceOre?: number | null; id?: string | null; name?: string | null; image?: RawImage | null; photoKeys?: (string | null)[] | null }[] | null;
   images?: RawImage[] | null;
   specs?: { label?: string | null; value?: string | null; emphasis?: boolean | null; expandable?: boolean | null; hideOnMobile?: boolean | null }[] | null;
 };
@@ -53,7 +55,9 @@ function toProduct(raw: RawProduct): Product {
   const fallback = images[0] ?? { src: "", alt: "" };
   return {
     slug: raw.slug,
-    category: raw.category ?? "",
+    categories: categoriesOf(raw),
+    category: categoriesOf(raw)[0] ?? "",
+    tags: cleanTags(raw.tags),
     name: raw.name ?? "",
     priceOre: raw.priceOre ?? 0,
     compareAtPriceOre: raw.compareAtPriceOre ?? undefined,
@@ -73,7 +77,8 @@ function toProduct(raw: RawProduct): Product {
         const image = c.image?.src ? toImage(c.image, c.name ?? "") : fallback;
         // The colour's own photos, in the order picked on the dashboard; colours saved before there was a choice have their one photo.
         const photos = (c.photoKeys ?? []).map((k) => (k ? byKey.get(k) : undefined)).filter((i): i is (typeof images)[number] => Boolean(i));
-        return { hex: c.hex!, id: c.id ?? c.name ?? "", name: c.name ?? "", image: photos[0] ?? image, images: photos.length ? photos : [image] };
+        const own = colourPriceOre(c.priceOre);
+        return { hex: c.hex!, id: c.id ?? c.name ?? "", name: c.name ?? "", image: photos[0] ?? image, images: photos.length ? photos : [image], ...(own !== undefined ? { priceOre: own } : {}) };
       }),
     images,
     specs: (raw.specs ?? []).map((s) => ({ label: s.label ?? "", value: s.value ?? undefined, emphasis: !!s.emphasis, expandable: !!s.expandable, hideOnMobile: !!s.hideOnMobile })),
@@ -102,16 +107,31 @@ export async function getProduct(slug: string): Promise<Product | null> {
  * For pricing a cart: straight from the API, never the CDN, so a stock or price change in the
  * editor is what the next checkout sees. English is fine here; only numbers are used.
  */
-export type CheckoutProduct = { name: string; priceOre: number; stock: number; sizing: Sizing; sizes: ProductSize[]; tailored: boolean; tailoredExtraOre: number; trackStock: boolean; colours: string[] };
+export type CheckoutProduct = { name: string; priceOre: number; stock: number; sizing: Sizing; sizes: ProductSize[]; tailored: boolean; tailoredExtraOre: number; trackStock: boolean; colours: string[]; colourPrices: Record<string, number>; /** Packed, in grams; 0 when not set. */ weightGrams: number };
 
 /** The made-to-measure extra as stored: whole øre, never negative; anything else counts as none. */
 const extraOre = (v: number | null | undefined) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : 0);
 
+const namedColours = (colours: ({ name?: string | null; priceOre?: number | null } | null)[] | null | undefined) => (colours ?? []).filter((c): c is { name: string; priceOre?: number | null } => Boolean(c?.name?.trim()));
+
+/** Each colour's own price by its name. Should two colours share a name, the first decides, as it does when a cart line is matched to a colour. */
+function colourPricesOf(colours: { name: string; priceOre?: number | null }[]): Record<string, number> {
+  const seen = new Set<string>();
+  const out: Record<string, number> = {};
+  for (const c of colours) {
+    if (seen.has(c.name)) continue;
+    seen.add(c.name);
+    const own = colourPriceOre(c.priceOre);
+    if (own !== undefined) out[c.name] = own;
+  }
+  return out;
+}
+
 export async function getCheckoutProducts(slugs: string[]): Promise<Map<string, CheckoutProduct>> {
   const rows = await client
     .withConfig({ useCdn: false })
-    .fetch<{ slug: string; name: string | null; priceOre: number | null; stock: number | null; sizing?: string | null; sizes?: { label?: string | null; stock?: number | null }[] | null; tailored?: boolean | null; tailoredExtraOre?: number | null; trackStock?: boolean | null; colours?: (string | null)[] | null }[]>(
-      `*[_type == "product" && visible != false && slug.current in $slugs]{ "slug": slug.current, "name": name[_key == "en"][0].value, priceOre, stock, sizing, "sizes": sizes[]{ label, stock }, tailored, tailoredExtraOre, trackStock, "colours": colors[defined(hex)].name[_key == "en"][0].value }`,
+    .fetch<{ slug: string; name: string | null; priceOre: number | null; stock: number | null; sizing?: string | null; sizes?: { label?: string | null; stock?: number | null }[] | null; tailored?: boolean | null; tailoredExtraOre?: number | null; trackStock?: boolean | null; weightGrams?: number | null; colours?: ({ name?: string | null; priceOre?: number | null } | null)[] | null }[]>(
+      `*[_type == "product" && visible != false && slug.current in $slugs]{ "slug": slug.current, "name": name[_key == "en"][0].value, priceOre, stock, sizing, "sizes": sizes[]{ label, stock }, tailored, tailoredExtraOre, trackStock, weightGrams, "colours": colors[defined(hex)]{ "name": name[_key == "en"][0].value, priceOre } }`,
       { slugs },
     );
   return new Map(
@@ -126,7 +146,9 @@ export async function getCheckoutProducts(slugs: string[]): Promise<Map<string, 
         tailored: r.sizing === "sizes" && r.tailored === true,
         trackStock: r.trackStock !== false,
         tailoredExtraOre: r.sizing === "sizes" && r.tailored === true ? extraOre(r.tailoredExtraOre) : 0,
-        colours: (r.colours ?? []).filter((c): c is string => Boolean(c?.trim())),
+        colours: namedColours(r.colours).map((c) => c.name),
+        colourPrices: colourPricesOf(namedColours(r.colours)),
+        weightGrams: gramsOf(r.weightGrams),
       },
     ]),
   );
@@ -135,18 +157,20 @@ export async function getCheckoutProducts(slugs: string[]): Promise<Map<string, 
 type RawRules = {
   shippingOre?: number | null;
   freeShippingFromOre?: number | null;
-  shippingZones?: { name?: string | null; countries?: string[] | null; shippingOre?: number | null; freeShippingFromOre?: number | null }[] | null;
+  shippingRates?: unknown;
+  shippingZones?: { name?: string | null; countries?: string[] | null; shippingOre?: number | null; freeShippingFromOre?: number | null; rates?: unknown }[] | null;
   shipsTo?: string[] | null;
 };
 
 export async function getShippingRules(): Promise<ShippingRules> {
-  const s = await client.withConfig({ useCdn: false }).fetch<RawRules | null>(`*[_id == "siteSettings"][0]{ shippingOre, freeShippingFromOre, shippingZones, shipsTo }`);
+  const s = await client.withConfig({ useCdn: false }).fetch<RawRules | null>(`*[_id == "siteSettings"][0]{ shippingOre, freeShippingFromOre, shippingRates, shippingZones, shipsTo }`);
   return {
     shippingOre: s?.shippingOre ?? DEFAULT_RULES.shippingOre,
     freeShippingFromOre: s?.freeShippingFromOre ?? DEFAULT_RULES.freeShippingFromOre,
+    rates: cleanBands(s?.shippingRates),
     zones: (s?.shippingZones ?? [])
       .filter((z) => z && typeof z.shippingOre === "number" && (z.countries ?? []).length > 0)
-      .map((z) => ({ name: z.name ?? "", countries: (z.countries ?? []).map((c) => c.trim()).filter(Boolean), shippingOre: z.shippingOre!, freeShippingFromOre: z.freeShippingFromOre ?? null })),
+      .map((z) => ({ name: z.name ?? "", countries: (z.countries ?? []).map((c) => c.trim()).filter(Boolean), shippingOre: z.shippingOre!, freeShippingFromOre: z.freeShippingFromOre ?? null, rates: cleanBands(z.rates) })),
     shipsTo: (s?.shipsTo ?? []).map((c) => c.trim()).filter(Boolean),
   };
 }

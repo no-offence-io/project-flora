@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useT } from "@/components/i18n-provider";
 import RolloverText from "./rollover-text";
 
-/** A category as the filter shows it: its id, and its name in the visitor's language. */
-export type CategoryChoice = { id: string; label: string };
+/** A category as the filter shows it: its id, its name in the visitor's language, and the main category it sits under, if any. */
+export type CategoryChoice = { id: string; label: string; parent?: string };
 /** The id of the category chosen, or null for everything. */
 export type CategorySelection = string | null;
 
@@ -27,7 +27,7 @@ export default function CategoryFilter({
 }) {
   const [open, setOpen] = useState(false);
   const t = useT();
-  const ROWS: { id: CategorySelection; label: string }[] = [...rows, { id: null, label: t("shop.all") }];
+  const ROWS: { id: CategorySelection; label: string; parent?: string }[] = [...rows, { id: null, label: t("shop.all") }];
 
   const list = (
     <ul className="flex w-full flex-col font-gotham text-paragraph text-black">
@@ -46,7 +46,8 @@ export default function CategoryFilter({
                 onChange(row.id);
                 setOpen(false);
               }}
-              className={`flex h-[26px] w-full items-center text-left transition-opacity ${active ? "text-black" : "text-black/50 hover:text-black"}`}
+              // A sub-category sits indented under its main one.
+              className={`flex h-[26px] w-full items-center text-left transition-opacity ${row.parent ? "pl-[18px]" : ""} ${active ? "text-black" : "text-black/50 hover:text-black"}`}
             >
               <RolloverText text={row.label} />
             </button>

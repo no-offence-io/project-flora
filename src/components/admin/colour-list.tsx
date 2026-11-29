@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { LocalizedString } from "@/lib/admin/localized";
 import { UploadNotes, useProductPhotos } from "@/components/admin/product-photos";
+import { QUIET_NORWEGIAN } from "@/components/admin/ui";
 
 /*
  * The product's colours, made for someone who has never heard of a hex code. Each colour is:
@@ -13,9 +14,13 @@ import { UploadNotes, useProductPhotos } from "@/components/admin/product-photos
  *   2. a swatch: worked out from the main photo by itself, changeable with the system colour picker;
  *   3. a name: suggested from the swatch ("Blue" / "Blå"), changeable. It works the other way too:
  *      a colour named with an everyday word ("Black") before it has a swatch gets that word's swatch.
+ *      The Norwegian name follows the English one by itself (the same everyday word, or nothing, in
+ *      which case the shop shows the English) and is only shown when Norwegian versions are asked for;
+ *   4. a price of its own, for a colour that costs something else than the piece. Empty means the
+ *      product's price.
  *
  * It posts the same numbered fields the save action has always read (colorKey_i, colorName_i.en,
- * colorHex_i …), plus colorPhotos_i: the keys of the product photos picked, main first. The action
+ * colorHex_i …), plus colorPrice_i and colorPhotos_i: the keys of the product photos picked, main first. The action
  * keeps those keys and copies the main photo, placement and name included, into the colour. A colour
  * saved before photos could be picked keeps its own photo until photos are picked for it. A colour
  * taken out of the list is simply not posted, and so not saved.
@@ -27,6 +32,8 @@ export type SavedColour = {
   photoKeys?: string[] | null;
   name?: LocalizedString;
   hex?: string;
+  /** What this colour costs, in øre, when that is not what the product costs. */
+  priceOre?: number | null;
   image?: { _ref: string; url: string; alt?: LocalizedString | null; scale?: number | null; x?: number | null; y?: number | null } | null;
 };
 
@@ -46,6 +53,10 @@ type Row = {
   hexFromName?: boolean;
   /** Unfolded. A product with five colours is five lines until one is opened. */
   open?: boolean;
+  /** Its own price in kroner as typed; empty for the product's price. */
+  price: string;
+  /** The Norwegian name was written by hand, so it no longer follows the English one. */
+  noTyped?: boolean;
 };
 
 const text = (arr: LocalizedString | undefined, lang: string) => arr?.find((v) => v._key === lang)?.value ?? "";
@@ -155,6 +166,12 @@ async function colourOf(url: string): Promise<string | null> {
   return `#${hex(top.r)}${hex(top.g)}${hex(top.b)}`;
 }
 
+/** The Norwegian for an everyday colour word; nothing for any other name, and the shop then shows the English. */
+const norwegianFor = (en: string): string => {
+  const wanted = en.trim().toLowerCase();
+  return (wanted && NAMES.find(([name]) => name.toLowerCase() === wanted)?.[1]) || "";
+};
+
 /** The swatch for a colour that was named with one of the everyday words, in either language. */
 function swatchForName(name: string): string | null {
   const wanted = name.trim().toLowerCase();
@@ -177,7 +194,10 @@ export default function ColourList({ photos: savedPhotos, saved }: { photos: Col
       // Before photos could be picked a colour had one photo; if it is one of the product's photos, that becomes the pick.
       const match = !known.length && c.image ? photos.find((p) => p.ref === c.image!._ref) : undefined;
       const picked = known.length ? known : match ? [match.key] : [];
-      return { id: c._key, key: c._key, en: text(c.name, "en"), no: text(c.name, "no"), hex: c.hex ?? "", photos: picked, own: picked.length ? null : (c.image ?? null), named: true };
+      const en = text(c.name, "en");
+      const no = text(c.name, "no");
+      const price = typeof c.priceOre === "number" && c.priceOre > 0 ? String(c.priceOre / 100).replace(".", ",") : "";
+      return { id: c._key, key: c._key, en, no, hex: c.hex ?? "", photos: picked, own: picked.length ? null : (c.image ?? null), named: true, price, noTyped: Boolean(no) && norwegianFor(en) !== no };
     }),
   );
   const [busy, setBusy] = useState<string | null>(null);
@@ -230,11 +250,13 @@ export default function ColourList({ photos: savedPhotos, saved }: { photos: Col
   /** Typing an everyday colour word gives the dot its colour, as long as nothing else has set it. */
   const rename = (row: Row, lang: "en" | "no", value: string) => {
     const guess = !row.hex || row.hexFromName ? swatchForName(value) : null;
-    update(row.id, { [lang]: value, named: true, ...(guess ? { hex: guess, hexFromName: true } : {}) });
+    // Until someone writes a Norwegian name of their own it follows the English one, so an old "Blå" is not left on a colour renamed "Cowhide".
+    const follow = lang === "en" && !row.noTyped ? { no: norwegianFor(value) } : {};
+    update(row.id, { [lang]: value, named: true, ...(lang === "no" ? { noTyped: true } : {}), ...follow, ...(guess ? { hex: guess, hexFromName: true } : {}) });
   };
   const makeMain = (row: Row, key: string) => update(row.id, { photos: [key, ...row.photos.filter((k) => k !== key)] });
   const photosByKey = new Map(photos.map((p) => [p.key, p]));
-  const add = () => setRows((all) => [...all, { id: newId(), key: "", en: "", no: "", hex: "", photos: [], own: null, named: false, open: true }]);
+  const add = () => setRows((all) => [...all, { id: newId(), key: "", en: "", no: "", hex: "", photos: [], own: null, named: false, open: true, price: "" }]);
   const remove = (id: string) => setRows((all) => all.filter((r) => r.id !== id));
 
   const label = "text-[11px] leading-normal text-black";
@@ -273,6 +295,7 @@ export default function ColourList({ photos: savedPhotos, saved }: { photos: Col
             <button type="button" onClick={() => update(row.id, { open: !row.open })} aria-expanded={Boolean(row.open)} className="flex min-w-0 flex-1 items-center gap-[10px] text-left">
               <span aria-hidden className="inline-block h-[20px] w-[20px] shrink-0 rounded-full border border-black/20" style={{ backgroundColor: isHex(row.hex) ? row.hex : "transparent" }} />
               <span className="truncate">{row.en || `Colour ${i + 1}`}</span>
+              {!row.open && row.price.trim() && <span className="shrink-0 text-[11px] leading-normal text-black/50">{row.price.trim()} kr</span>}
               {!row.open && (
                 <span className="flex min-w-0 items-center gap-[4px]">
                   {row.photos.slice(0, 4).map((k) => {
@@ -287,7 +310,7 @@ export default function ColourList({ photos: savedPhotos, saved }: { photos: Col
                 {row.open ? "Close" : "Edit"}
               </span>
             </button>
-            <button type="button" onClick={() => remove(row.id)} className="shrink-0 text-[11px] leading-normal text-black/50 underline hover:text-black">
+            <button type="button" onClick={() => remove(row.id)} aria-label={`Remove ${row.en || `colour ${i + 1}`}`} className="shrink-0 text-[11px] leading-normal text-black/50 underline hover:text-black">
               Remove
             </button>
           </div>
@@ -388,12 +411,32 @@ export default function ColourList({ photos: savedPhotos, saved }: { photos: Col
                 English
                 <input name={`colorName_${i}.en`} value={row.en} onChange={(e) => rename(row, "en", e.target.value)} required placeholder="e.g. Taupe" className={field} />
               </label>
-              <label className="flex min-w-0 flex-1 flex-col gap-[6px] text-[11px] leading-normal text-black">
-                Norsk
-                <input name={`colorName_${i}.no`} value={row.no} onChange={(e) => rename(row, "no", e.target.value)} placeholder="Leave empty to show English" className={field} />
-              </label>
+              <div className={QUIET_NORWEGIAN}>
+                <label className="flex min-w-0 flex-col gap-[6px] text-[11px] leading-normal text-black">
+                  Norsk
+                  <input name={`colorName_${i}.no`} value={row.no} onChange={(e) => rename(row, "no", e.target.value)} placeholder="Leave empty to show English" className={field} />
+                </label>
+              </div>
             </div>
           </div>
+
+          {/* 4. Price */}
+          <label className="flex flex-col gap-[8px]">
+            <span className={label}>
+              4. Its own price (kr) <span className="text-black/50">Only if this colour costs something else. Leave empty to use the product&apos;s price.</span>
+            </span>
+            <input
+              name={`colorPrice_${i}`}
+              value={row.price}
+              onChange={(e) => update(row.id, { price: e.target.value })}
+              inputMode="decimal"
+              pattern="\s*(\d+([.,]\d{1,2})?)?\s*"
+              title="A price in kroner, e.g. 2890, or empty for the product's price"
+              placeholder="Same as the product"
+              aria-label={`Price for ${row.en || "this colour"}, in kroner`}
+              className={`${field} md:max-w-[220px]`}
+            />
+          </label>
           </div>
         </div>
       ))}

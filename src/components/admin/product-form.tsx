@@ -6,16 +6,21 @@ import SafeForm from "@/components/admin/safe-form";
 import { NewPhotos, PhotoGrid, ProductPhotos } from "@/components/admin/product-photos";
 import { deleteProduct, makeGif, removeGif, saveProduct } from "@/app/admin/(app)/actions";
 import { ImageField, productFrames } from "@/components/admin/media-field";
-import { Bilingual, Button, Card, Checkbox, Input, Labelled, Muted, Select, Subheading } from "@/components/admin/ui";
+import { Bilingual, Button, Card, Checkbox, Input, Labelled, Muted, QUIET_NORWEGIAN, Select, Subheading } from "@/components/admin/ui";
+import GrowingTextarea from "@/components/admin/growing-textarea";
+import SizingChoice from "@/components/admin/sizing-choice";
 import { getText, type LocalizedString } from "@/lib/admin/localized";
 import { oreToKroner } from "@/lib/admin/sanity";
-import type { Category } from "@/lib/categories";
+import { categoriesOf, type Category } from "@/lib/categories";
+import TagInput from "@/components/admin/tag-input";
 
 export type ProductDoc = {
   _id: string;
   name?: LocalizedString;
   slug?: { current?: string };
   category?: string;
+  categories?: string[];
+  tags?: string[];
   description?: LocalizedString;
   priceOre?: number;
   compareAtPriceOre?: number;
@@ -26,12 +31,13 @@ export type ProductDoc = {
   tailored?: boolean;
   tailoredExtraOre?: number;
   trackStock?: boolean;
+  weightGrams?: number | null;
   sizes?: { _key: string; label?: string; stock?: number }[];
   gif?: string | null;
   gifSources?: string[];
   vintage?: boolean;
   vintageLayout?: string;
-  colors?: { _key: string; name?: LocalizedString; hex?: string; photoKeys?: string[] | null; image?: { _ref: string; url: string; alt?: LocalizedString | null; scale?: number | null; x?: number | null; y?: number | null } | null }[];
+  colors?: { _key: string; name?: LocalizedString; hex?: string; priceOre?: number | null; photoKeys?: string[] | null; image?: { _ref: string; url: string; alt?: LocalizedString | null; scale?: number | null; x?: number | null; y?: number | null } | null }[];
   specs?: { _key: string; label?: LocalizedString; value?: LocalizedString; emphasis?: boolean; expandable?: boolean; hideOnMobile?: boolean }[];
 };
 
@@ -42,36 +48,34 @@ export const PRODUCT_ADMIN_PROJECTION = `{
   "sizes": sizes[]{ _key, label, stock },
   "gif": gif.asset->url,
   "gifSources": array::compact([images[0].asset->url] + colors[].image.asset->url),
-  "colors": colors[]{ _key, name, hex, photoKeys, "image": select(defined(image.asset) => { "_ref": image.asset._ref, "url": image.asset->url, "alt": image.alt, "scale": image.scale, "x": image.x, "y": image.y }) },
+  "colors": colors[]{ _key, name, hex, priceOre, photoKeys, "image": select(defined(image.asset) => { "_ref": image.asset._ref, "url": image.asset->url, "alt": image.alt, "scale": image.scale, "x": image.x, "y": image.y }) },
   "specs": specs[]{ _key, label, value, emphasis, expandable, hideOnMobile }
 }`;
 
-
-const SIZING_HINT: Record<string, string> = {
-  sizes: "A list of sizes below, each with its own stock.",
-  both: "The customer picks a size from the list below, or Tailored and gives their measurements. Tailored pieces are made to order, so they never run out.",
-  measurements: "Every piece is made to the customer's measurements in cm (what to ask for is set under Settings → Sizing).",
-  none: "One size, e.g. an accessory or a vintage piece.",
-};
 
 /**
  * The product editor. Two columns on a computer, so the page stays short: what the product is and
  * how it looks on the left; price, stock, sizes and details on the right. A Save bar stays in view at
  * the bottom. Fields that don't apply to the choices made are hidden, not just explained.
+ *
+ * A product is written once. Its texts are shown as they are in both languages unless Norwegian
+ * versions are asked for ("Write Norwegian versions too"), which brings out a Norwegian box next to
+ * each text. Norwegian texts from before are kept while hidden, and let go by the save action when
+ * the English they translated is changed (see withoutStaleNorwegian).
  */
 export default function ProductForm({ product, categories }: { product: ProductDoc | null; /** The shop's categories as they are now. */ categories: Category[] }) {
   const p = product;
-  // A product left in a category that has since been removed keeps showing it, so saving doesn't move it silently.
-  const offered = p?.category && !categories.some((c) => c.id === p.category) ? [...categories, { id: p.category, en: `${p.category} (removed)`, no: "" }] : categories;
+  const offered = categories;
   const photos = (p?.images ?? []).filter((img) => img.asset?._ref && img.url);
   const sizeSlots = [...(p?.sizes ?? []), null, null];
   const sizing = p?.sizing === "sizes" ? (p.tailored ? "both" : "sizes") : p?.sizing === "none" ? "none" : "measurements";
   const sized = sizing === "sizes" || sizing === "both";
   const counted = p?.trackStock !== false;
   const specSlots = [...(p?.specs ?? []), null];
+  const hasNorwegian = Boolean(getText(p?.description, "no")) || (p?.specs ?? []).some((row) => getText(row.label, "no") || getText(row.value, "no"));
 
   return (
-    <SafeForm action={saveProduct} also={{ gif: makeGif, removeGif, delete: deleteProduct }} className="flex flex-col gap-[24px]">
+    <SafeForm action={saveProduct} also={{ gif: makeGif, removeGif, delete: deleteProduct }} className="group/product flex flex-col gap-[24px]">
       <ProductPhotos saved={photos.map((img) => ({ key: img._key, ref: img.asset!._ref, url: img.url! }))}>
       {p && <input type="hidden" name="id" value={p._id} />}
 
@@ -89,9 +93,27 @@ export default function ProductForm({ product, categories }: { product: ProductD
                 <Labelled label="Web address" hint="Lowercase letters, numbers and dashes. Changing it breaks old links.">
                   <Input name="slug" defaultValue={p?.slug?.current ?? ""} required pattern="[a-z0-9\-]+" title="Lowercase letters, numbers and dashes, e.g. wrap-skirt" />
                 </Labelled>
-                <CategoryPicker categories={offered} value={p?.category ?? ""} />
+                <CategoryPicker categories={offered} values={categoriesOf(p)} />
               </div>
-              <Bilingual name="description" label="Description" en={getText(p?.description, "en")} no={getText(p?.description, "no")} multiline rows={5} />
+              <Labelled label="Description" hint="Write as much as you like; the box grows with the text. An empty line starts a new paragraph.">
+                <GrowingTextarea name="description.en" defaultValue={getText(p?.description, "en")} rows={10} />
+              </Labelled>
+              <div className={QUIET_NORWEGIAN}>
+                <Labelled label="Description, Norsk" hint="Leave empty to show the English.">
+                  <GrowingTextarea name="description.no" defaultValue={getText(p?.description, "no")} rows={10} />
+                </Labelled>
+              </div>
+              <label className="flex cursor-pointer items-start gap-[10px] font-gotham text-paragraph text-black">
+                <input type="checkbox" name="showNorwegian" className="show-norwegian mt-[1px] h-[18px] w-[18px] shrink-0 accent-black" />
+                <span className="flex min-w-0 flex-col">
+                  Write Norwegian versions too
+                  <span className="text-[11px] leading-normal text-black/50">
+                    Not needed. Without them, the Norwegian shop shows these texts as you wrote them.
+                    {hasNorwegian && " This product has Norwegian texts from before: each one is removed when you change the text it translates, so the Norwegian shop never shows an outdated one."}
+                  </span>
+                </span>
+              </label>
+              <TagInput values={p?.tags ?? []} />
               <Checkbox name="vintage" label="Vintage piece — shown on the Vintage page instead of the shop" defaultChecked={p?.vintage === true} />
               <ShowWhen field="vintage" values={["on"]} initial={p?.vintage === true}>
                 <Labelled label="Vintage page layout" hint="The 3D card is the turning card at the top of the page (set up under Vintage card); the normal layout is the page every other product has.">
@@ -129,7 +151,7 @@ export default function ProductForm({ product, categories }: { product: ProductD
           <Card>
             <Subheading>Colours</Subheading>
             <div className="h-px w-full bg-black/25" />
-            <Muted>Only for a piece that comes in more than one colour. For each colour, tap the photos that show it, or add a new photo right there; the colour dot and the name fill in by themselves. Customers then choose a colour on the product page, and the order says which.</Muted>
+            <Muted>Only for a piece that comes in more than one colour. For each colour, tap the photos that show it, or add a new photo right there; the colour dot and the name fill in by themselves. A colour can have its own price. Customers then choose a colour on the product page, and the order says which.</Muted>
             <ColourList photos={photos.map((img) => ({ key: img._key, ref: img.asset!._ref, url: img.url! }))} saved={p?.colors ?? []} />
           </Card>
         </div>
@@ -164,6 +186,9 @@ export default function ProductForm({ product, categories }: { product: ProductD
                   <Muted className="text-[11px]">Each size has its own stock, under Sizing.</Muted>
                 </ShowWhen>
               </ShowWhen>
+              <Labelled label="Weight (grams), packed" hint="For shipping prices by weight (Dashboard → Shipping). Weigh it in its packaging; a good guess is fine.">
+                <Input name="weight" inputMode="numeric" defaultValue={p?.weightGrams ? String(p.weightGrams) : ""} placeholder="e.g. 450" pattern="[\d\s]*[gG]?\s*" title="Whole grams, e.g. 450" className="md:max-w-[220px]" />
+              </Labelled>
               <Checkbox name="visible" label="Show in the shop" defaultChecked={p ? p.visible !== false : true} />
             </div>
           </Card>
@@ -172,19 +197,7 @@ export default function ProductForm({ product, categories }: { product: ProductD
             <Subheading>Sizing</Subheading>
             <div className="h-px w-full bg-black/25" />
             <div className="flex flex-col gap-[24px]">
-              <Labelled label="How is it sized?">
-                <Select name="sizing" defaultValue={sizing}>
-                  <option value="sizes">Standard sizes</option>
-                  <option value="both">Standard sizes, or Tailored to the customer&apos;s measurements</option>
-                  <option value="measurements">Tailored only — the customer gives measurements</option>
-                  <option value="none">One size</option>
-                </Select>
-              </Labelled>
-              {Object.entries(SIZING_HINT).map(([value, hint]) => (
-                <ShowWhen key={value} field="sizing" values={[value]} initial={sizing === value}>
-                  <Muted className="text-[11px]">{hint}</Muted>
-                </ShowWhen>
-              ))}
+              <SizingChoice initial={sizing} />
               <ShowWhen field="sizing" values={["both"]} initial={sizing === "both"} disable>
                 <Labelled label="Extra for Tailored (kr)" hint="Added to the price when the customer chooses Tailored. Leave at 0 for the same price.">
                   <Input name="tailoredExtra" inputMode="decimal" defaultValue={oreToKroner(p?.tailoredExtraOre) || "0"} pattern="\d+([.,]\d{1,2})?" title="An amount in kroner, e.g. 300, or 0" />
@@ -226,8 +239,8 @@ export default function ProductForm({ product, categories }: { product: ProductD
               <div key={row?._key ?? "new"} className="flex flex-col gap-[18px] border-t border-black/25 pt-[18px]">
                 <Muted>{row ? `Row ${i + 1}` : "Add a row"}</Muted>
                 <input type="hidden" name={`specKey_${i}`} value={row?._key ?? ""} />
-                <Bilingual name={`specLabel_${i}`} label="Label" en={getText(row?.label, "en")} no={getText(row?.label, "no")} />
-                <Bilingual name={`specValue_${i}`} label="Value" en={getText(row?.value, "en")} no={getText(row?.value, "no")} />
+                <Bilingual quietNorwegian name={`specLabel_${i}`} label="Label" en={getText(row?.label, "en")} no={getText(row?.label, "no")} />
+                <Bilingual quietNorwegian name={`specValue_${i}`} label="Value" en={getText(row?.value, "en")} no={getText(row?.value, "no")} />
                 <div className="flex flex-col gap-[12px] md:flex-row md:flex-wrap md:gap-x-[24px]">
                   <Checkbox name={`specEmphasis_${i}`} label="Highlight" defaultChecked={row?.emphasis ?? false} />
                   <Checkbox name={`specExpandable_${i}`} label="Collapsible on mobile" defaultChecked={row?.expandable ?? false} />

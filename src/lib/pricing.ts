@@ -1,4 +1,5 @@
 import type { Totals } from "./money";
+import { bandPrice, type WeightBand } from "./shipping-rates";
 
 /**
  * Shipping, discount and VAT rules. These decide what a customer is charged, so they must never be
@@ -12,10 +13,13 @@ import type { Totals } from "./money";
 export const CURRENCY = "nok" as const;
 export const VAT_RATE = 0.25;
 
-export type ShippingZone = { name: string; countries: string[]; shippingOre: number; freeShippingFromOre: number | null };
+/** `rates`: prices by the parcel's weight (lib/shipping-rates.ts); none means `shippingOre` for every parcel. */
+export type ShippingZone = { name: string; countries: string[]; shippingOre: number; freeShippingFromOre: number | null; rates?: WeightBand[] };
 export type ShippingRules = {
   /** The flat price for countries in no zone. */
   shippingOre: number;
+  /** Prices by weight for countries in no zone; none means `shippingOre`. */
+  rates?: WeightBand[];
   freeShippingFromOre: number | null;
   zones: ShippingZone[];
   /** Countries offered in the checkout; empty means the built-in list. */
@@ -28,16 +32,16 @@ export type AppliedDiscount = { code: string; kind: "percent" | "amount" | "ship
 
 const norm = (s: string) => s.trim().toLowerCase();
 
-/** The price and threshold that apply to a country: its zone's, or the flat ones. */
-export function shippingFor(rules: ShippingRules, country?: string | null): { shippingOre: number; freeShippingFromOre: number | null } {
+/** The price and threshold that apply to a country (its zone's, or the ones for everywhere else) for a parcel of this weight. */
+export function shippingFor(rules: ShippingRules, country?: string | null, grams = 0): { shippingOre: number; freeShippingFromOre: number | null } {
   const zone = country ? rules.zones.find((z) => z.countries.some((c) => norm(c) === norm(country))) : undefined;
-  return zone ? { shippingOre: zone.shippingOre, freeShippingFromOre: zone.freeShippingFromOre } : { shippingOre: rules.shippingOre, freeShippingFromOre: rules.freeShippingFromOre };
+  return zone ? { shippingOre: bandPrice(zone.rates ?? [], grams, zone.shippingOre), freeShippingFromOre: zone.freeShippingFromOre } : { shippingOre: bandPrice(rules.rates ?? [], grams, rules.shippingOre), freeShippingFromOre: rules.freeShippingFromOre };
 }
 
 export function computeTotals(
   lines: { unitPriceOre: number; quantity: number }[],
   rules: ShippingRules = DEFAULT_RULES,
-  options: { country?: string | null; discount?: AppliedDiscount | null } = {},
+  options: { country?: string | null; discount?: AppliedDiscount | null; /** The parcel's weight, for shipping priced by weight. */ grams?: number } = {},
 ): Totals {
   const subtotalOre = lines.reduce((sum, line) => sum + line.unitPriceOre * line.quantity, 0);
 
@@ -48,7 +52,7 @@ export function computeTotals(
   discountOre = Math.min(discountOre, subtotalOre);
   const discounted = subtotalOre - discountOre;
 
-  const zone = shippingFor(rules, options.country);
+  const zone = shippingFor(rules, options.country, options.grams ?? 0);
   const free =
     discounted === 0 ||
     Boolean(discount?.freeShipping || discount?.kind === "shipping") ||

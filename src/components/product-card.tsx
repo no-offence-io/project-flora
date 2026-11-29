@@ -121,7 +121,7 @@ export default function ProductCard({
         <Link href={product.href} className="flex min-w-0 flex-1 flex-col gap-[12px] whitespace-nowrap">
           <TextScroll text={product.name} />
           <span className="flex gap-[12px]">
-            <span>{product.price}</span>
+            <span>{product.priceFrom ? t("product.from", { price: product.price }) : product.price}</span>
             {product.compareAtPrice && <s className="text-[#c7c7c7]">{product.compareAtPrice}</s>}
             {product.soldOut && <span className="text-black/50">{t("product.soldOut")}</span>}
           </span>

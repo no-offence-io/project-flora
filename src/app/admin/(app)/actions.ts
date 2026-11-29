@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import { forgetComingSoon } from "@/lib/gate";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { readLocalizedBlocks, readLocalizedString } from "@/lib/admin/localized";
+import { readLocalizedBlocks, readLocalizedString, withoutStaleNorwegian } from "@/lib/admin/localized";
+import { colourPriceOre } from "@/lib/colour-prices";
+import { gramsFrom } from "@/lib/shipping-rates";
 import { adminClient, kronerToOre } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
 import { type ImageValue, readFit, readImageField, readVideoField, uploadImage, uploadVideo } from "@/lib/admin/media";
-import { parseCategories } from "@/lib/categories";
+import { chosenCategories, cleanTags, parseCategories } from "@/lib/categories";
 import { FONT_CHOICES } from "@/lib/brand-shared";
 import { ORDER_STATUSES } from "@/lib/order-status";
 import { EMAIL_SETTINGS_ID, siteDomain } from "@/lib/email-settings";
@@ -116,7 +118,8 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
   };
   const name = readLocalizedString(formData, "name");
   const slug = String(formData.get("slug") ?? "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "");
-  const category = String(formData.get("category") ?? "");
+  // Every category ticked; a form from before there were several sends the one it has.
+  const ticked = [...formData.getAll("categories").map(String), String(formData.get("category") ?? "")].filter(Boolean);
   const priceOre = kronerToOre(formData.get("price"));
   const compareAtPriceOre = kronerToOre(formData.get("compareAtPrice"));
   const trackStock = formData.get("trackStock") !== "off";
@@ -128,24 +131,39 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
   const stockRaw = formData.get("stock");
   const stock = stockRaw === null || String(stockRaw).trim() === "" ? 0 : Number(stockRaw);
   const tailoredExtraOre = tailored ? (kronerToOre(formData.get("tailoredExtra")) ?? 0) : 0;
+  // Packed, in grams, for shipping priced by weight; empty is "not set".
+  const weightTyped = String(formData.get("weight") ?? "").trim();
+  const weightGrams = gramsFrom(weightTyped);
 
   if (!name.some((v) => v._key === "en")) fail("An English name is needed.");
   if (!slug) fail("A web address is needed.");
   // One of the shop's categories as they are now (Dashboard → Categories).
   const categories = parseCategories(await client.fetch<unknown>(`*[_id == "siteSettings"][0].categories`));
-  if (!categories.some((c) => c.id === category)) fail("Choose a category.");
+  const chosen = chosenCategories(ticked, categories);
+  if (!chosen.length) fail("Tick at least one category.");
   if (priceOre === undefined || priceOre < 0) fail("A price is needed, in kroner, e.g. 890.");
   if (!Number.isInteger(stock) || stock < 0) fail("Stock must be a whole number, 0 or more.");
   if (tailoredExtraOre < 0) fail("The extra for Tailored can't be negative.");
+  if (weightGrams === undefined) fail(`The weight should be in whole grams, e.g. 450 (not "${weightTyped}").`);
   if (compareAtPriceOre !== undefined && compareAtPriceOre <= priceOre!) fail("The previous price should be higher than the price.");
   const clash = await client.fetch<string | null>(`*[_type == "product" && slug.current == $slug && !(_id in [$id, "drafts." + $id])][0]._id`, { slug, id: id || "-" });
   if (clash) fail(`Another product already uses the web address "${slug}". Choose another.`);
 
+  // The editor writes a product once and keeps its Norwegian boxes out of sight unless asked for.
+  // Then a Norwegian text from before is let go when the English it translated changes.
+  const quietNorwegian = formData.get("showNorwegian") !== "on";
+  type Stored = { _key: string; value?: unknown }[];
+  const before = id && quietNorwegian ? await client.fetch<{ description?: Stored; specs?: { _key: string; label?: Stored; value?: Stored }[]; colors?: { _key: string; name?: Stored }[] } | null>(`*[_id == $id][0]{ description, "specs": specs[]{ _key, label, value }, "colors": colors[]{ _key, name } }`, { id }) : null;
+  const fresh = <T extends { _key: string; value?: unknown }>(next: T[], stored: Stored | undefined): T[] => (before ? withoutStaleNorwegian(next, stored) : next);
+
   const fields = {
     name,
     slug: { _type: "slug", current: slug },
-    category,
-    description: readLocalizedString(formData, "description", "text"),
+    // All of them, and the first on its own for anything that only wants the main one.
+    categories: chosen,
+    category: chosen[0],
+    tags: cleanTags(formData.getAll("tags").map(String)),
+    description: fresh(readLocalizedString(formData, "description", "text"), before?.description),
     priceOre,
     compareAtPriceOre: compareAtPriceOre ?? null,
     stock,
@@ -153,6 +171,7 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
     tailored,
     tailoredExtraOre,
     trackStock,
+    weightGrams: weightGrams ?? null,
     vintage: formData.get("vintage") === "on",
     vintageLayout: formData.get("vintageLayout") === "plain" ? "plain" : "card",
     visible: formData.get("visible") === "on",
@@ -214,16 +233,22 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
   const colors = [];
   for (let i = 0; i < (Number(formData.get("colorCount")) || 0); i++) {
     if (formData.get(`colorRemove_${i}`) === "on") continue;
-    const name = readLocalizedString(formData, `colorName_${i}`);
+    const colourKey = String(formData.get(`colorKey_${i}`) ?? "");
+    const name = fresh(readLocalizedString(formData, `colorName_${i}`), before?.colors?.find((c) => c._key === colourKey)?.name);
     const hex = String(formData.get(`colorHex_${i}`) ?? "").trim().toLowerCase();
     if (!name.some((v) => v._key === "en" && v.value)) continue;
     if (!/^#([0-9a-f]{3}){1,2}$/.test(hex)) fail(`The colour "${name.find((v) => v._key === "en")?.value}" needs its colour dot: pick a photo for it, or tap the dot.`);
     const photoKeys = colourPhotos(i);
+    // Its own price, when it costs something else than the piece; empty (or 0) is the product's price.
+    const typedPrice = String(formData.get(`colorPrice_${i}`) ?? "").trim();
+    const ownPriceOre = kronerToOre(typedPrice);
+    if (typedPrice && (ownPriceOre === undefined || ownPriceOre < 0 || !Number.isInteger(ownPriceOre))) fail(`The price for the colour "${name.find((v) => v._key === "en")?.value}" should be in kroner, e.g. 2890, or empty to use the product's price.`);
     colors.push({
-      _key: String(formData.get(`colorKey_${i}`) ?? "") || `c${Date.now().toString(36)}${i}`,
+      _key: colourKey || `c${Date.now().toString(36)}${i}`,
       _type: "color",
       name,
       hex,
+      ...(colourPriceOre(ownPriceOre) !== undefined ? { priceOre: colourPriceOre(ownPriceOre) } : {}),
       photoKeys,
       image: await colourImage(photoKeys, i),
     });
@@ -231,13 +256,15 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
   const specs = [];
   for (let i = 0; i < (Number(formData.get("specCount")) || 0); i++) {
     if (formData.get(`specRemove_${i}`) === "on") continue;
-    const label = readLocalizedString(formData, `specLabel_${i}`);
+    const specKey = String(formData.get(`specKey_${i}`) ?? "");
+    const stored = before?.specs?.find((s) => s._key === specKey);
+    const label = fresh(readLocalizedString(formData, `specLabel_${i}`), stored?.label);
     if (!label.some((v) => v._key === "en" && v.value)) continue;
     specs.push({
-      _key: String(formData.get(`specKey_${i}`) ?? "") || `s${Date.now().toString(36)}${i}`,
+      _key: specKey || `s${Date.now().toString(36)}${i}`,
       _type: "spec",
       label,
-      value: readLocalizedString(formData, `specValue_${i}`),
+      value: fresh(readLocalizedString(formData, `specValue_${i}`), stored?.value),
       emphasis: formData.get(`specEmphasis_${i}`) === "on",
       expandable: formData.get(`specExpandable_${i}`) === "on",
       hideOnMobile: formData.get(`specHideOnMobile_${i}`) === "on",
@@ -267,8 +294,6 @@ export async function saveSettings(formData: FormData) {
   if (gaMeasurementId && !/^G-[A-Z0-9]{4,16}$/.test(gaMeasurementId)) redirect("/admin/settings?error=" + encodeURIComponent("The Google Analytics ID should look like G-AB12CD34EF. Nothing was saved."));
   const gaPropertyId = String(formData.get("gaPropertyId") ?? "").replace(/\s/g, "") || null;
   if (gaPropertyId && !/^\d{6,12}$/.test(gaPropertyId)) redirect("/admin/settings?error=" + encodeURIComponent("The Analytics property ID is digits only, e.g. 561377221. Nothing was saved."));
-  const shippingOre = kronerToOre(formData.get("shipping"));
-  const freeFrom = kronerToOre(formData.get("freeShippingFrom"));
   const [signUpImage, footerImage] = await Promise.all([readImageField(formData, "signUpImage"), readImageField(formData, "footerImage")]);
 
   // Emails: the sender must be at the verified domain, or Resend refuses every mail the shop sends.
@@ -322,23 +347,6 @@ export async function saveSettings(formData: FormData) {
     vintageBackground: hex("vintageBackground"),
     vintagePhotoBackground: hex("vintagePhotoBackground"),
   };
-  const shippingZones: Record<string, unknown>[] = [];
-  for (let i = 0; i < (Number(formData.get("zoneCount")) || 0); i++) {
-    if (formData.get(`zoneRemove_${i}`) === "on") continue;
-    const name = String(formData.get(`zoneName_${i}`) ?? "").trim();
-    const countries = String(formData.get(`zoneCountries_${i}`) ?? "").split(/[,\n]/).map((c) => c.trim()).filter(Boolean);
-    const price = kronerToOre(formData.get(`zonePrice_${i}`));
-    if (!name && countries.length === 0) continue;
-    if (!name || countries.length === 0 || price === undefined) throw new Error(`Shipping zone ${i + 1} needs a name, at least one country and a price`);
-    shippingZones.push({
-      _key: String(formData.get(`zoneKey_${i}`) ?? "") || `zn${Date.now().toString(36)}${i}`,
-      _type: "shippingZone",
-      name,
-      countries,
-      shippingOre: price,
-      freeShippingFromOre: kronerToOre(formData.get(`zoneFreeFrom_${i}`)) ?? null,
-    });
-  }
   await adminClient()
     .createIfNotExists({ _id: "siteSettings", _type: "siteSettings" })
     .then(() =>
@@ -357,14 +365,11 @@ export async function saveSettings(formData: FormData) {
           footerText: readLocalizedString(formData, "footerText", "text"),
           instagram: String(formData.get("instagram") ?? "").trim() || null,
           contactEmail: String(formData.get("contactEmail") ?? "").trim() || null,
-          shippingOre: shippingOre ?? 0,
-          freeShippingFromOre: freeFrom ?? null,
           signUpImage,
           footerImage,
           measurementFields,
           sizeGuide: readLocalizedString(formData, "sizeGuide", "text"),
-          shippingZones,
-          shipsTo: String(formData.get("shipsTo") ?? "").split(/[,\n]/).map((c) => c.trim()).filter(Boolean),
+          // Shipping has a page of its own (Dashboard → Shipping, shipping/actions.ts); this form leaves it alone.
           // Field by field, so the icon page's own brand fields (favicon, tabIcon…) are left alone.
           ...Object.fromEntries(Object.entries(brand).map(([k, v]) => [`brand.${k}`, v])),
         })

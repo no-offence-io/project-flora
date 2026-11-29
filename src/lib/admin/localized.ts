@@ -26,6 +26,22 @@ export function readLocalizedString(form: FormData, name: string, kind: "string"
   });
 }
 
+/**
+ * A Norwegian text must not outlive the English it translated. When a form that did not show its
+ * Norwegian boxes changes the English and sends the Norwegian back exactly as it was stored, the
+ * Norwegian is let go, and the Norwegian shop shows the new English text rather than a description
+ * of something that has since changed. `before` is the stored value; a text that is new has none.
+ */
+export function withoutStaleNorwegian<T extends { _key: string; value?: unknown }>(next: T[], before: { _key: string; value?: unknown }[] | null | undefined): T[] {
+  const text = (arr: { _key: string; value?: unknown }[] | null | undefined, lang: Lang) => {
+    const value = arr?.find((v) => v._key === lang)?.value;
+    return typeof value === "string" ? value.trim() : "";
+  };
+  const norwegian = text(next, "no");
+  if (!before || !norwegian) return next;
+  return text(next, "en") !== text(before, "en") && norwegian === text(before, "no") ? next.filter((v) => v._key !== "no") : next;
+}
+
 const key = () => Math.random().toString(36).slice(2, 10);
 
 /** Blank-line separated paragraphs → Portable Text blocks. */

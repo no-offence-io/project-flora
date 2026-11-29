@@ -18,9 +18,9 @@ export function parseShow(value: string | undefined, ceiling = 2000): number {
  * Like the filters, it is an address (`?show=40`), so reloading, going back or sharing the link
  * shows the same list. `params` is everything else the address must keep.
  */
-export default function ShowMore({ path, params = [], shown, total, noun }: { path: string; params?: [string, string][]; shown: number; total: number; noun: [string, string] }) {
+export default function ShowMore({ path, params = [], shown, total, noun, param = "show" }: { path: string; params?: [string, string][]; shown: number; total: number; noun: [string, string]; /** The address parameter that holds the count, for a page where "show" already means something else. */ param?: string }) {
   if (total === 0) return null;
-  const href = (show: number) => `${path}?${new URLSearchParams([...params, ["show", String(show)]]).toString()}`;
+  const href = (show: number) => `${path}?${new URLSearchParams([...params, [param, String(show)]]).toString()}`;
   const left = total - shown;
   const next = Math.min(PAGE, left);
   const button = "flex items-center justify-center border border-black px-[18px] py-[10px] font-gotham text-paragraph text-black transition-colors hover:bg-black hover:text-white";

@@ -1,6 +1,6 @@
 import TreasureCard from "./treasure-card";
 import type { VintageCardSetting } from "@/lib/vintage-card-shared";
-import { formatNok } from "@/lib/money";
+import ProductPrice from "./product-price";
 import { isSoldOut, type Product } from "@/lib/catalog-types";
 
 /**
@@ -26,8 +26,7 @@ export default function VintageHero({ product, labels, card, dark, children }: {
         <p className={`m-0 font-gotham text-[11px] leading-normal tracking-[0.2em] uppercase ${muted}`}>{labels.oneOfAKind}</p>
         <h1 className="m-0 font-americana text-big-header-mobile uppercase tracking-[0.04em] md:text-big-header-desktop">{product.name}</h1>
         <p className={`m-0 flex items-center gap-[12px] font-gotham text-paragraph ${dark ? "text-white/70" : "text-black/70"}`}>
-          <span>{formatNok(product.priceOre)}</span>
-          {product.compareAtPriceOre !== undefined && <s className="text-[#c7c7c7]">{formatNok(product.compareAtPriceOre)}</s>}
+          <ProductPrice product={product} />
           {isSoldOut(product) && <span className={muted}>{labels.soldOut}</span>}
         </p>
         {children}

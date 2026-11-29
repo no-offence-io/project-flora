@@ -1,6 +1,6 @@
 import ProductOptions from "./product-options";
 import { CareInstructions } from "./care-icons";
-import { formatNok } from "@/lib/money";
+import ProductPrice from "./product-price";
 import { isSoldOut, type Product } from "@/lib/catalog-types";
 import type { SizingSettings } from "@/lib/catalog";
 
@@ -14,8 +14,7 @@ export default function ProductDetails({ product, sizing, soldOutLabel, classNam
         <div className="flex flex-col gap-[8px] md:gap-[24px]">
           <h1 className="m-0 font-americana text-big-header-mobile capitalize md:text-big-header-desktop">{product.name}</h1>
           <p className="flex items-center gap-[12px] font-gotham text-paragraph">
-            <span>{formatNok(product.priceOre)}</span>
-            {product.compareAtPriceOre !== undefined && <s className="text-[#c7c7c7]">{formatNok(product.compareAtPriceOre)}</s>}
+            <ProductPrice product={product} />
             {isSoldOut(product) && <span className="text-black/50">{soldOutLabel}</span>}
           </p>
         </div>

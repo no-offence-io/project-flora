@@ -6,6 +6,7 @@ import { computeTotals, type AppliedDiscount } from "./pricing";
 import { cartOverStock, quoteLine, type LineProduct } from "./cart-lines";
 import type { Totals } from "./money";
 import { translator } from "./i18n";
+import { parcelGrams } from "./shipping-rates";
 import type { Lang } from "./language-shared";
 
 export { METADATA_SITE } from "./order-metadata";
@@ -59,7 +60,9 @@ export async function quoteCart(items: CartLine[], options: { country?: string; 
     }
   }
 
-  return { lines, totals: computeTotals(lines, rules, { country: options.country, discount }), discount, ...(discountError ? { discountError, discountProblem } : {}) };
+  // The parcel: each product's weight (packed) times how many, for shipping priced by weight.
+  const grams = parcelGrams(items.map((item) => ({ grams: products.get(item.id)?.weightGrams ?? 0, quantity: item.quantity })));
+  return { lines, totals: computeTotals(lines, rules, { country: options.country, discount, grams }), discount, ...(discountError ? { discountError, discountProblem } : {}) };
 }
 
 export { quoteToMetadata, linesFromMetadata, type MetadataLine } from "./order-metadata";

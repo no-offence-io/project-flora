@@ -1,4 +1,5 @@
 import type { Product } from "@/lib/catalog-types";
+import { priceFor } from "@/lib/colour-prices";
 
 export type Measurement = { label: string; value: string };
 
@@ -37,8 +38,8 @@ export function cartItemFromProduct(product: Product, quantity = 1, options: Lin
     ...(options.colour ? { colour: options.colour } : {}),
     measurements: options.measurements ?? [],
     quantity,
-    // Display only (the server prices the order): made to measure on a sized product carries its extra.
-    unitPriceOre: product.priceOre + (product.sizing === "sizes" && product.tailored && !options.size && (options.measurements?.length ?? 0) > 0 ? product.tailoredExtraOre : 0),
+    // Display only (the server prices the order): the colour's own price when it has one, and made to measure on a sized product carries its extra.
+    unitPriceOre: priceFor(product, options.colour) + (product.sizing === "sizes" && product.tailored && !options.size && (options.measurements?.length ?? 0) > 0 ? product.tailoredExtraOre : 0),
     image: product.images[0],
     href: `/shop/${product.slug}`,
   };

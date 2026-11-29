@@ -8,6 +8,45 @@ const measured: LineProduct = { name: "Miss Flow Top", priceOre: 129_000, stock:
 const oneSize: LineProduct = { name: "Boho 1/1", priceOre: 36_000, stock: 1, sizing: "none", sizes: [], tailored: false, tailoredExtraOre: 0 };
 const m = [{ label: "Bust", value: "88" }];
 
+describe("a colour with a price of its own", () => {
+  const bag: LineProduct = { ...oneSize, name: "Fringe Purse", priceOre: 235_900, stock: 5, colours: ["Black", "Cowhide", "Blue"], colourPrices: { Cowhide: 289_000 } };
+
+  it("is charged at its own price, and the others at the product's", () => {
+    expect(quoteLine(bag, { id: "purse", quantity: 2, colour: "Cowhide" })).toEqual({ line: { id: "purse", name: "Fringe Purse", quantity: 2, unitPriceOre: 289_000, colour: "Cowhide" } });
+    expect(quoteLine(bag, { id: "purse", quantity: 1, colour: "Black" })).toEqual({ line: { id: "purse", name: "Fringe Purse", quantity: 1, unitPriceOre: 235_900, colour: "Black" } });
+  });
+
+  it("finds the colour whatever the capitals the browser sent", () => {
+    expect(quoteLine(bag, { id: "purse", quantity: 1, colour: " cowhide " })).toEqual({ line: { id: "purse", name: "Fringe Purse", quantity: 1, unitPriceOre: 289_000, colour: "Cowhide" } });
+  });
+
+  it("still needs a colour chosen, so nobody gets the cheaper price by leaving it out", () => {
+    expect(quoteLine(bag, { id: "purse", quantity: 1 })).toEqual({ error: "Please choose a colour for Fringe Purse" });
+    expect(quoteLine(bag, { id: "purse", quantity: 1, colour: "Pink" })).toEqual({ error: "Please choose a colour for Fringe Purse" });
+  });
+
+  it("applies to the one colour of a single-colour piece without being asked", () => {
+    const one: LineProduct = { ...bag, colours: ["Cowhide"] };
+    expect(quoteLine(one, { id: "purse", quantity: 1 })).toEqual({ line: { id: "purse", name: "Fringe Purse", quantity: 1, unitPriceOre: 289_000, colour: "Cowhide" } });
+  });
+
+  it("carries the made-to-measure extra on top, and a standard size at the colour's price", () => {
+    const pants: LineProduct = { ...both, colours: ["Sand", "Black"], colourPrices: { Black: 99_000 } };
+    expect(quoteLine(pants, { id: "wrap", quantity: 1, colour: "Black", measurements: m })).toEqual({ line: { id: "wrap", name: "Wrap Skirt", quantity: 1, unitPriceOre: 129_000, colour: "Black", measurements: m, tailored: true } });
+    expect(quoteLine(pants, { id: "wrap", quantity: 1, colour: "Black", size: "S" })).toEqual({ line: { id: "wrap", name: "Wrap Skirt", quantity: 1, unitPriceOre: 99_000, colour: "Black", size: "S" } });
+    expect(quoteLine(pants, { id: "wrap", quantity: 1, colour: "Sand", size: "S" })).toEqual({ line: { id: "wrap", name: "Wrap Skirt", quantity: 1, unitPriceOre: 89_000, colour: "Sand", size: "S" } });
+  });
+
+  it("ignores a price that is not a real one, and a colour named like something built in", () => {
+    const odd: LineProduct = { ...bag, colours: ["Black", "constructor", "Blue"], colourPrices: { Black: 0, Blue: -5 } };
+    for (const colour of ["Black", "constructor", "Blue"]) expect(quoteLine(odd, { id: "purse", quantity: 1, colour })).toEqual({ line: { id: "purse", name: "Fringe Purse", quantity: 1, unitPriceOre: 235_900, colour } });
+  });
+
+  it("ignores colour prices on a piece that has no colours", () => {
+    expect(quoteLine({ ...oneSize, colourPrices: { Black: 1 } }, { id: "boho", quantity: 1, colour: "Black" })).toEqual({ line: { id: "boho", name: "Boho 1/1", quantity: 1, unitPriceOre: 36_000 } });
+  });
+});
+
 describe("quoteLine", () => {
   it("prices a standard size from the catalogue and checks that size's stock", () => {
     expect(quoteLine(sized, { id: "wrap", quantity: 2, size: "S" })).toEqual({ line: { id: "wrap", name: "Wrap Skirt", quantity: 2, unitPriceOre: 89_000, size: "S" } });

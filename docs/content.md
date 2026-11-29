@@ -97,12 +97,23 @@ address locks that person out at once.
   uploaded there or straight from the field that needs them, and deleted only once nothing
   references them. `src/lib/admin/media.ts` turns form fields into Sanity asset references.
 - **Categories are the owner's.** They are kept on the settings document (`src/lib/categories.ts`):
-  each has an id that never changes and a name in each language, and a product stores the id, so a
-  rename reaches every product at once. The Categories page adds, renames, reorders and removes them
-  (one with products in it cannot be removed); the product editor can add one on the spot. The shop
-  lists them in that order and leaves out any that has no products.
+  each has an id that never changes and a name in each language, and a product stores the ids, so a
+  rename reaches every product at once. A product can be in several. A category can sit under a main
+  one, one level deep ("Bags" under "+"); a product in it is found under the main one too, in the
+  shop's filter, its search and the dashboard's product list. The Categories page adds, renames,
+  groups, reorders and removes them (one with products in it cannot be removed); the product editor
+  can add one on the spot. The shop lists them in that order and leaves out any that has no products.
+  A product's search words (`tags`) are never shown; the shop's search looks through them.
 - **The product editor stays short.** Photos are a gallery of small tiles (tap one for its Edit view,
   arrows to reorder, the first is the thumbnail), and each colour folds to one line until opened.
+  A product is written once: the Norwegian boxes stay hidden unless "Write Norwegian versions too"
+  is ticked, and a Norwegian text from before is dropped when the English it translated is changed
+  (`withoutStaleNorwegian`), so the Norwegian shop never shows an outdated one. The description
+  box grows with the text. How a piece is sold is two boxes to tick, standard sizes and tailored.
+  A colour can have its own price, and a product its packed weight for shipping.
+- **Shipping** has its own page: zones of countries, each with one price or rows by weight, and
+  everywhere else. It saves only the shipping fields, so it can never touch the shop's open switch.
+  It lists the products that have no weight yet, and so does Notifications.
 - **Products** can be sized three ways (`sizing` on the product): by the customer's measurements in
   centimetres, by a fixed list of sizes with stock per size, or not at all. Colours are sets of the
   product's own photos.

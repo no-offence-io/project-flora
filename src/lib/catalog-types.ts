@@ -1,6 +1,7 @@
 import type { ProductColor, SlideshowProduct } from "@/components/products-slideshow";
 import { parseTransform, type MediaTransform } from "./media-transform";
 import { formatNok } from "@/lib/money";
+import { priceRange, struckPrice } from "./colour-prices";
 
 /*
  * The catalogue's shape as the components consume it. Content lives in Sanity (see ./catalog.ts for
@@ -36,8 +37,12 @@ export type ProductSize = { label: string; stock: number };
 
 export type Product = {
   slug: string;
-  /** The id of one of the shop's categories (lib/categories.ts); its name in each language is in settings. */
+  /** The ids of the shop categories it is in (lib/categories.ts); their names in each language are in settings. */
+  categories: string[];
+  /** The first of them: its main category. */
   category: string;
+  /** Words a customer might search for that are not in its name. Never shown, only searched. */
+  tags: string[];
   name: string;
   sizing: Sizing;
   /** Only meaningful when `sizing` is "sizes"; each size carries its own stock. */
@@ -90,12 +95,16 @@ export function isSoldOut(product: Pick<Product, "sizing" | "sizes" | "stock"> &
 }
 
 export function toSlideshowProduct(product: Product): SlideshowProduct {
+  // A piece whose colours cost differently is shown at its lowest price, as "from".
+  const { fromOre, varies } = priceRange(product);
+  const struck = struckPrice(product.compareAtPriceOre, fromOre);
   return {
     id: product.slug,
     soldOut: isSoldOut(product),
     name: product.name,
-    price: formatNok(product.priceOre),
-    compareAtPrice: product.compareAtPriceOre !== undefined ? formatNok(product.compareAtPriceOre) : undefined,
+    price: formatNok(fromOre),
+    ...(varies ? { priceFrom: true } : {}),
+    compareAtPrice: struck !== undefined ? formatNok(struck) : undefined,
     colors: product.colors,
     image: product.images[0],
     images: product.images,

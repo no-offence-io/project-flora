@@ -16,6 +16,8 @@ export type ProductColor = {
   image: { src: string; alt: string } & MediaTransform;
   /** The English name, which is what an order records whichever language the shop is shown in. */
   id?: string;
+  /** What this colour costs, in øre, when that is not what the product costs. */
+  priceOre?: number;
   /** Every photo of the product in this colour, main first; the product page's gallery shows these when the colour is chosen. */
   images?: ({ src: string; alt: string; key?: string } & MediaTransform)[];
 };
@@ -25,6 +27,8 @@ export type SlideshowProduct = {
   id: string;
   name: string;
   price: string;
+  /** The price is the lowest of several (its colours cost differently), so the card says "from". */
+  priceFrom?: boolean;
   /** Previous price, shown struck-out in light grey next to the current one. */
   compareAtPrice?: string;
   /** Shown as a label on the card; the product page still opens. */

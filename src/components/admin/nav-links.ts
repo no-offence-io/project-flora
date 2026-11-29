@@ -10,7 +10,9 @@ export const GROUPS: { title: string; links: { label: string; href: string }[] }
       { label: "Visits", href: "/admin/visits" },
       { label: "Payments", href: "/admin/payments" },
       { label: "Products", href: "/admin/products" },
+      { label: "Categories", href: "/admin/categories" },
       { label: "Discount codes", href: "/admin/discounts" },
+      { label: "Shipping", href: "/admin/shipping" },
     ],
   },
   {
