@@ -15,6 +15,7 @@ import { isSoldOut } from "@/lib/catalog-types";
 import { LIFESTYLE_PHOTOS, toSlideshowProduct } from "@/lib/catalog-types";
 import { sharingFirst } from "@/lib/categories";
 import { priceRange } from "@/lib/colour-prices";
+import RichText from "@/components/rich-text";
 import { getT } from "@/lib/i18n-server";
 import { mediaStyle } from "@/lib/media-transform";
 
@@ -76,7 +77,7 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
         </div>
 
         <section id="details" className="mx-auto flex w-full max-w-[521px] flex-col gap-[42px] px-[24px] text-black md:px-0">
-          <p className="m-0 whitespace-pre-line font-gotham text-paragraph text-black/70">{product.description}</p>
+          {product.descriptionRich ? <RichText value={product.descriptionRich} className="font-gotham text-paragraph text-black/70" /> : <p className="m-0 whitespace-pre-line font-gotham text-paragraph text-black/70">{product.description}</p>}
           <ProductOptions product={product} sizing={sizing} specs={product.specs} />
           <CareInstructions layout="responsive" className="text-black/50 md:text-black" />
         </section>

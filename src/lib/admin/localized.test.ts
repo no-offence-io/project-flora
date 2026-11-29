@@ -20,6 +20,10 @@ describe("withoutStaleNorwegian", () => {
     expect(withoutStaleNorwegian(text("Made of linen ", "Laget av lin"), text("Made of linen", "Laget av lin "))).toEqual(text("Made of linen ", "Laget av lin"));
   });
 
+  it("does not take tidied spacing for a rewrite", () => {
+    expect(withoutStaleNorwegian(text("Made of suede", "Laget av lin.\n\nVaskes kaldt."), text("Made of linen", "Laget av lin.\n\n\nVaskes kaldt.  "))).toEqual(text("Made of suede"));
+  });
+
   it("leaves a text that is new alone", () => {
     expect(withoutStaleNorwegian(text("Blue", "Blå"), undefined)).toEqual(text("Blue", "Blå"));
     expect(withoutStaleNorwegian(text("Blue", "Blå"), null)).toEqual(text("Blue", "Blå"));

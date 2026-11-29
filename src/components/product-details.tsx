@@ -1,6 +1,7 @@
 import ProductOptions from "./product-options";
 import { CareInstructions } from "./care-icons";
 import ProductPrice from "./product-price";
+import RichText from "./rich-text";
 import { isSoldOut, type Product } from "@/lib/catalog-types";
 import type { SizingSettings } from "@/lib/catalog";
 
@@ -18,7 +19,11 @@ export default function ProductDetails({ product, sizing, soldOutLabel, classNam
             {isSoldOut(product) && <span className="text-black/50">{soldOutLabel}</span>}
           </p>
         </div>
-        <p className="w-[312px] max-w-full whitespace-pre-line font-gotham text-paragraph text-black/70">{product.description}</p>
+        {product.descriptionRich ? (
+          <RichText value={product.descriptionRich} className="w-[312px] max-w-full font-gotham text-paragraph text-black/70" />
+        ) : (
+          <p className="w-[312px] max-w-full whitespace-pre-line font-gotham text-paragraph text-black/70">{product.description}</p>
+        )}
       </div>
 
       <div className="flex flex-col gap-[42px] md:gap-[24px]">

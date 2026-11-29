@@ -17,6 +17,7 @@ import {vintagePage} from './documents/vintage-page'
 import {localizedImage} from './objects/localized-image'
 import {simpleBlockContent} from './objects/simple-block-content'
 import {weightBand} from './objects/weight-band'
+import {productText} from './objects/product-text'
 
 export const schemaTypes = [
   // documents
@@ -36,4 +37,4 @@ export const schemaTypes = [
   notification,
   // objects
   localizedImage,
-  simpleBlockContent, weightBand, vippsPayment, pushSubscription]
+  simpleBlockContent, productText, weightBand, vippsPayment, pushSubscription]

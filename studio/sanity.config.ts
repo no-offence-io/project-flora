@@ -25,7 +25,7 @@ export default defineConfig({
         {id: 'no', title: 'Norsk'},
       ],
       defaultLanguages: ['en'],
-      fieldTypes: ['string', 'text', 'simpleBlockContent'],
+      fieldTypes: ['string', 'text', 'simpleBlockContent', 'productText'],
     }),
   ],
 

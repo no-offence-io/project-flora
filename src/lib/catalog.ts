@@ -11,6 +11,7 @@ import { type Product, toImage, type SiteImage } from "./catalog-types";
 import { categoriesOf, cleanTags, parseCategories, type Category } from "./categories";
 import { colourPriceOre } from "./colour-prices";
 import { cleanBands, gramsOf } from "./shipping-rates";
+import { richFor } from "./rich-text";
 import { getLanguage, type Lang } from "./language";
 import { DEFAULT_RULES, type ShippingRules } from "./pricing";
 
@@ -30,6 +31,8 @@ const IMG = (field: string) => `{ "src": ${field}.asset->url, "alt": ${L(`${fiel
 const PRODUCT_FIELDS = `
   "slug": slug.current, category, categories, tags, "name": name[_key == "en"][0].value, priceOre, compareAtPriceOre, stock, sizing, "sizes": sizes[]{ label, stock }, tailored, tailoredExtraOre, trackStock, vintage, vintageLayout, "gif": gif.asset->url,
   "description": ${L("description")},
+  "descriptionRichLang": descriptionRich[_key == $lang][0].value,
+  "descriptionRichEn": descriptionRich[_key == "en"][0].value,
   "colors": colors[]{ hex, priceOre, "id": name[_key == "en"][0].value, "name": ${L("name")}, "image": ${IMG("image")}, photoKeys },
   "images": images[]{ "key": _key, "src": asset->url, "alt": ${L("alt")}, scale, x, y },
   "specs": specs[]{ "label": ${L("label")}, "value": ${L("value")}, emphasis, expandable, hideOnMobile }
@@ -42,6 +45,7 @@ const PRODUCT_QUERY = defineQuery(`*[_type == "product" && slug.current == $slug
 type RawImage = { key?: string | null; src?: string | null; alt?: string | null; scale?: number | null; x?: number | null; y?: number | null };
 type RawProduct = {
   slug: string; category?: string | null; categories?: (string | null)[] | null; tags?: (string | null)[] | null; name?: string | null; priceOre?: number | null; compareAtPriceOre?: number | null; stock?: number | null;
+  descriptionRichLang?: unknown; descriptionRichEn?: unknown;
   sizing?: string | null; sizes?: { label?: string | null; stock?: number | null }[] | null; tailored?: boolean | null; tailoredExtraOre?: number | null; trackStock?: boolean | null; vintage?: boolean | null; vintageLayout?: string | null; gif?: string | null;
   description?: string | null;
   colors?: { hex?: string | null; priceOre?: number | null; id?: string | null; name?: string | null; image?: RawImage | null; photoKeys?: (string | null)[] | null }[] | null;
@@ -71,6 +75,11 @@ function toProduct(raw: RawProduct): Product {
     vintageLayout: raw.vintageLayout === "plain" ? "plain" : "card",
     gif: raw.gif ?? undefined,
     description: raw.description ?? "",
+    // The formatted text in the visitor's language, or the English one, whichever still says what is shown.
+    ...(() => {
+      const rich = richFor(raw.description, raw.descriptionRichLang, raw.descriptionRichEn);
+      return rich ? { descriptionRich: rich } : {};
+    })(),
     colors: (raw.colors ?? [])
       .filter((c) => c?.hex)
       .map((c) => {

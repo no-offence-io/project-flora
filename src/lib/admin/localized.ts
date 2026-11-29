@@ -35,7 +35,8 @@ export function readLocalizedString(form: FormData, name: string, kind: "string"
 export function withoutStaleNorwegian<T extends { _key: string; value?: unknown }>(next: T[], before: { _key: string; value?: unknown }[] | null | undefined): T[] {
   const text = (arr: { _key: string; value?: unknown }[] | null | undefined, lang: Lang) => {
     const value = arr?.find((v) => v._key === lang)?.value;
-    return typeof value === "string" ? value.trim() : "";
+    // Spacing and line breaks do not make a text another one: the editor tidies them.
+    return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
   };
   const norwegian = text(next, "no");
   if (!before || !norwegian) return next;

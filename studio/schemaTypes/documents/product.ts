@@ -46,7 +46,15 @@ export const product = defineType({
     defineField({
       name: 'description',
       title: 'Description',
+      description: 'The words, as plain text: what search and Google read. Saving on the dashboard makes it from the formatted text below.',
       type: 'internationalizedArrayText',
+      group: 'content',
+    }),
+    defineField({
+      name: 'descriptionRich',
+      title: 'Description, formatted',
+      description: 'Written in the dashboard. The shop shows it only while it says what the plain description says; edit the description on the dashboard to keep the two together.',
+      type: 'internationalizedArrayProductText',
       group: 'content',
     }),
     defineField({

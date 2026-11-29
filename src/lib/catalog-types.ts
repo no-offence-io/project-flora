@@ -2,6 +2,7 @@ import type { ProductColor, SlideshowProduct } from "@/components/products-slide
 import { parseTransform, type MediaTransform } from "./media-transform";
 import { formatNok } from "@/lib/money";
 import { priceRange, struckPrice } from "./colour-prices";
+import type { RichBlock } from "./rich-text";
 
 /*
  * The catalogue's shape as the components consume it. Content lives in Sanity (see ./catalog.ts for
@@ -72,6 +73,8 @@ export type Product = {
   /** Units available; checkout refuses quantities above this and each paid order counts it down. */
   stock: number;
   description: string;
+  /** The description with its formatting, when it still says what `description` says (lib/rich-text.ts). */
+  descriptionRich?: RichBlock[];
   colors: ProductColor[];
   images: ProductImage[];
   specs: ProductSpec[];

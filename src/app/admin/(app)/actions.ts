@@ -7,6 +7,7 @@ import { z } from "zod";
 import { readLocalizedBlocks, readLocalizedString, withoutStaleNorwegian } from "@/lib/admin/localized";
 import { colourPriceOre } from "@/lib/colour-prices";
 import { gramsFrom } from "@/lib/shipping-rates";
+import { cleanRich, plainOf } from "@/lib/rich-text";
 import { adminClient, kronerToOre } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
 import { type ImageValue, readFit, readImageField, readVideoField, uploadImage, uploadVideo } from "@/lib/admin/media";
@@ -156,6 +157,35 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
   const before = id && quietNorwegian ? await client.fetch<{ description?: Stored; specs?: { _key: string; label?: Stored; value?: Stored }[]; colors?: { _key: string; name?: Stored }[] } | null>(`*[_id == $id][0]{ description, "specs": specs[]{ _key, label, value }, "colors": colors[]{ _key, name } }`, { id }) : null;
   const fresh = <T extends { _key: string; value?: unknown }>(next: T[], stored: Stored | undefined): T[] => (before ? withoutStaleNorwegian(next, stored) : next);
 
+  // The description comes formatted from the editor (lib/rich-text.ts); the plain text is made from
+  // it here, so search, summaries and translations always read the same words. A form without the
+  // editor (an old page still open) sends the plain text, which is kept as it is.
+  const posted = (lang: "en" | "no") => {
+    const raw = formData.get(`descriptionRich.${lang}`);
+    if (typeof raw !== "string") return null;
+    if (raw.length > 400_000) fail("The description is too long to save. Shorten it a little.");
+    try {
+      return cleanRich(JSON.parse(raw));
+    } catch {
+      return fail("The description could not be read. Reload the page and try again; copy the text first so it is not lost.");
+    }
+  };
+  const richByLang = { en: posted("en"), no: posted("no") };
+  const plainEntries = readLocalizedString(formData, "description", "text").filter((v) => richByLang[v._key as "en" | "no"] === null);
+  for (const lang of ["en", "no"] as const) {
+    const rich = richByLang[lang];
+    const plain = rich ? plainOf(rich) : "";
+    if (plain) plainEntries.push({ _key: lang, _type: "internationalizedArrayTextValue", value: plain });
+  }
+  plainEntries.sort((a, b) => (a._key === "en" ? -1 : b._key === "en" ? 1 : 0));
+  const plainDescription = fresh(plainEntries, before?.description);
+  // A Norwegian text let go because its English changed takes its formatting with it.
+  const richEntries = (["en", "no"] as const).flatMap((lang) => {
+    const rich = richByLang[lang];
+    return rich?.length && plainDescription.some((d) => d._key === lang) ? [{ _key: lang, _type: "internationalizedArrayProductTextValue", value: rich }] : [];
+  });
+  const description = { description: plainDescription, descriptionRich: richEntries };
+
   const fields = {
     name,
     slug: { _type: "slug", current: slug },
@@ -163,7 +193,7 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
     categories: chosen,
     category: chosen[0],
     tags: cleanTags(formData.getAll("tags").map(String)),
-    description: fresh(readLocalizedString(formData, "description", "text"), before?.description),
+    ...description,
     priceOre,
     compareAtPriceOre: compareAtPriceOre ?? null,
     stock,

@@ -893,3 +893,72 @@ html:has(.admin-night) .admin-night-sheet :is(img, video, iframe) {
 [data-admin-root] main input[type="file"] {
   width: 100%;
 }
+
+/*
+ * A formatted description (lib/rich-text.ts): the same on the product page (.rich-text) and in the
+ * dashboard's editor (.rich-editor), so what the owner writes is what the customer reads. Spacing and
+ * type come from the shop's own; the description only chooses bold, italic, headings, lists, links
+ * and dividing lines.
+ */
+:where(.rich-text, .rich-editor) {
+  overflow-wrap: anywhere;
+}
+:where(.rich-text, .rich-editor) > * + * {
+  margin-top: 12px;
+}
+:where(.rich-text, .rich-editor) p {
+  margin: 0;
+  white-space: pre-line;
+}
+:where(.rich-text, .rich-editor) h3,
+.rich-editor :is(h1, h2, h4, h5, h6) {
+  margin: 0;
+  padding-top: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  font-weight: inherit;
+}
+:where(.rich-text, .rich-editor) strong {
+  font-weight: 600;
+}
+:where(.rich-text, .rich-editor) a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:where(.rich-text, .rich-editor) ul,
+:where(.rich-text, .rich-editor) ol {
+  margin: 0;
+  padding-left: 20px;
+}
+:where(.rich-text, .rich-editor) ul {
+  list-style: disc;
+}
+:where(.rich-text, .rich-editor) ol {
+  list-style: decimal;
+}
+:where(.rich-text, .rich-editor) li + li,
+:where(.rich-text, .rich-editor) li > ul,
+:where(.rich-text, .rich-editor) li > ol {
+  margin-top: 4px;
+}
+:where(.rich-text, .rich-editor) li > p {
+  margin: 0;
+}
+:where(.rich-text, .rich-editor) hr {
+  margin-top: 18px;
+  margin-bottom: 6px;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+.rich-editor .ProseMirror {
+  min-height: inherit;
+  outline: none;
+}
+.rich-editor .ProseMirror > * + * {
+  margin-top: 12px;
+}
+.rich-editor .ProseMirror-selectednode {
+  outline: 2px solid color-mix(in srgb, currentColor 40%, transparent);
+}

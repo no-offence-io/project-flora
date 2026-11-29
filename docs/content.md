@@ -108,8 +108,16 @@ address locks that person out at once.
   arrows to reorder, the first is the thumbnail), and each colour folds to one line until opened.
   A product is written once: the Norwegian boxes stay hidden unless "Write Norwegian versions too"
   is ticked, and a Norwegian text from before is dropped when the English it translated is changed
-  (`withoutStaleNorwegian`), so the Norwegian shop never shows an outdated one. The description
-  box grows with the text. How a piece is sold is two boxes to tick, standard sizes and tailored.
+  (`withoutStaleNorwegian`), so the Norwegian shop never shows an outdated one.
+- **Descriptions have formatting.** The editor (TipTap, `rich-text-editor.tsx`) offers bold,
+  italic, a small heading, bullet and numbered lists, links and a dividing line, and nothing that
+  would let a description step outside the brand's type. Text pasted from elsewhere keeps those and
+  loses the rest. It is stored as Portable Text in `descriptionRich`, and the plain `description` is
+  made from it on every save (`src/lib/rich-text.ts`, pure and unit-tested): search, the summary for
+  Google and the translation warnings read the plain text. The shop shows the formatted version only
+  while it says what the plain text says, so a description changed in the Studio, or a Norwegian
+  translation added as plain text, is shown as it now reads. Links are limited to the web, email and
+  the shop's own pages. How a piece is sold is two boxes to tick, standard sizes and tailored.
   A colour can have its own price, and a product its packed weight for shipping.
 - **Shipping** has its own page: zones of countries, each with one price or rows by weight, and
   everywhere else. It saves only the shipping fields, so it can never touch the shop's open switch.

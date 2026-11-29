@@ -7,7 +7,8 @@ import { NewPhotos, PhotoGrid, ProductPhotos } from "@/components/admin/product-
 import { deleteProduct, makeGif, removeGif, saveProduct } from "@/app/admin/(app)/actions";
 import { ImageField, productFrames } from "@/components/admin/media-field";
 import { Bilingual, Button, Card, Checkbox, Input, Labelled, Muted, QUIET_NORWEGIAN, Select, Subheading } from "@/components/admin/ui";
-import GrowingTextarea from "@/components/admin/growing-textarea";
+import RichTextEditor from "@/components/admin/rich-text-editor";
+import { cleanRich, matches, richFromPlain } from "@/lib/rich-text";
 import SizingChoice from "@/components/admin/sizing-choice";
 import { getText, type LocalizedString } from "@/lib/admin/localized";
 import { oreToKroner } from "@/lib/admin/sanity";
@@ -22,6 +23,7 @@ export type ProductDoc = {
   categories?: string[];
   tags?: string[];
   description?: LocalizedString;
+  descriptionRich?: { _key: string; value?: unknown }[];
   priceOre?: number;
   compareAtPriceOre?: number;
   stock?: number;
@@ -52,6 +54,13 @@ export const PRODUCT_ADMIN_PROJECTION = `{
   "specs": specs[]{ _key, label, value, emphasis, expandable, hideOnMobile }
 }`;
 
+
+/** The description to start the editor with: its formatted version while that still says what the plain text says, else the plain text as paragraphs. */
+function descriptionFor(p: ProductDoc | null, lang: "en" | "no") {
+  const plain = getText(p?.description, lang);
+  const rich = cleanRich(p?.descriptionRich?.find((d) => d._key === lang)?.value);
+  return matches(rich, plain) ? rich : richFromPlain(plain);
+}
 
 /**
  * The product editor. Two columns on a computer, so the page stays short: what the product is and
@@ -95,13 +104,18 @@ export default function ProductForm({ product, categories }: { product: ProductD
                 </Labelled>
                 <CategoryPicker categories={offered} values={categoriesOf(p)} />
               </div>
-              <Labelled label="Description" hint="Write as much as you like; the box grows with the text. An empty line starts a new paragraph.">
-                <GrowingTextarea name="description.en" defaultValue={getText(p?.description, "en")} rows={10} />
-              </Labelled>
+              {/* Not a <label>: tapping the text would otherwise press the first button in the toolbar. */}
+              <div className="flex min-w-0 flex-col gap-[6px]">
+                <span className="font-gotham text-[11px] leading-normal text-black">Description</span>
+                <RichTextEditor name="descriptionRich.en" label="Description" initial={descriptionFor(p, "en")} />
+                <span className="font-gotham text-[11px] leading-normal text-black/50">Select words and tap B for bold, or start a list or a heading. Text pasted from your old shop keeps its bold and lists.</span>
+              </div>
               <div className={QUIET_NORWEGIAN}>
-                <Labelled label="Description, Norsk" hint="Leave empty to show the English.">
-                  <GrowingTextarea name="description.no" defaultValue={getText(p?.description, "no")} rows={10} />
-                </Labelled>
+                <div className="flex min-w-0 flex-col gap-[6px]">
+                  <span className="font-gotham text-[11px] leading-normal text-black">Description, Norsk</span>
+                  <RichTextEditor name="descriptionRich.no" label="Description, Norsk" initial={descriptionFor(p, "no")} />
+                  <span className="font-gotham text-[11px] leading-normal text-black/50">Leave empty to show the English.</span>
+                </div>
               </div>
               <label className="flex cursor-pointer items-start gap-[10px] font-gotham text-paragraph text-black">
                 <input type="checkbox" name="showNorwegian" className="show-norwegian mt-[1px] h-[18px] w-[18px] shrink-0 accent-black" />
