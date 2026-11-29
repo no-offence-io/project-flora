@@ -1,5 +1,6 @@
 import "server-only";
 import type { AppliedDiscount } from "./pricing";
+import { translator, type Translate } from "./i18n";
 import { client } from "@/sanity/lib/client";
 import { getWriteClient } from "@/sanity/lib/write";
 import { isLimited, withHold, type Hold } from "./discount-holds";
@@ -19,30 +20,31 @@ type DiscountDoc = {
   holds?: Hold[];
 };
 
-/** `limited`: the code has a maximum number of uses, so a checkout must hold one before it may charge with it. */
-export type DiscountCheck = { ok: true; discount: AppliedDiscount; docId: string; limited: boolean } | { ok: false; reason: string };
-
-export const USED_UP = "That code has been used up.";
-export const NOT_VALID = "That code is not valid.";
-export const TOO_MANY_CODES = "Too many codes tried from here. Please try again in an hour.";
+/**
+ * `limited`: the code has a maximum number of uses, so a checkout must hold one before it may charge with it.
+ * `problem` says which rule turned the code down; `reason` is that in words, in the customer's language.
+ */
+export type DiscountProblem = "notValid" | "notYet" | "expired" | "usedUp" | "minimum";
+export type DiscountCheck = { ok: true; discount: AppliedDiscount; docId: string; limited: boolean } | { ok: false; problem: DiscountProblem; reason: string };
 
 /** Normalise what the customer typed to how codes are stored. */
 export const normalizeCode = (raw: string) => raw.trim().toUpperCase().replace(/\s+/g, "");
 
 /**
  * Validate a code against its document, read fresh from the API. Every rule lives here, and the
- * reasons are the customer-facing messages (English; the checkout shows them as-is).
+ * reasons are the customer-facing messages, which the checkout shows as they are.
  */
-export async function checkDiscount(rawCode: string, subtotalOre: number): Promise<DiscountCheck> {
+export async function checkDiscount(rawCode: string, subtotalOre: number, t: Translate = translator("en")): Promise<DiscountCheck> {
+  const no = (problem: DiscountProblem, vars?: Record<string, string | number>): DiscountCheck => ({ ok: false, problem, reason: t(`code.${problem}`, vars) });
   const code = normalizeCode(rawCode);
-  if (!/^[A-Z0-9-]{2,30}$/.test(code)) return { ok: false, reason: NOT_VALID };
+  if (!/^[A-Z0-9-]{2,30}$/.test(code)) return no("notValid");
   const doc = await client.withConfig({ useCdn: false }).fetch<DiscountDoc | null>(`*[_type == "discount" && upper(code) == $code][0]`, { code });
-  if (!doc || doc.active === false) return { ok: false, reason: NOT_VALID };
+  if (!doc || doc.active === false) return no("notValid");
   const now = Date.now();
-  if (doc.startsAt && new Date(doc.startsAt).getTime() > now) return { ok: false, reason: "That code is not active yet." };
-  if (doc.endsAt && new Date(doc.endsAt).getTime() < now) return { ok: false, reason: "That code has expired." };
-  if (doc.maxUses !== undefined && doc.maxUses !== null && (doc.uses ?? 0) >= doc.maxUses) return { ok: false, reason: USED_UP };
-  if (doc.minSubtotalOre && subtotalOre < doc.minSubtotalOre) return { ok: false, reason: `That code needs an order of at least ${Math.round(doc.minSubtotalOre / 100)} kr.` };
+  if (doc.startsAt && new Date(doc.startsAt).getTime() > now) return no("notYet");
+  if (doc.endsAt && new Date(doc.endsAt).getTime() < now) return no("expired");
+  if (doc.maxUses !== undefined && doc.maxUses !== null && (doc.uses ?? 0) >= doc.maxUses) return no("usedUp");
+  if (doc.minSubtotalOre && subtotalOre < doc.minSubtotalOre) return no("minimum", { amount: Math.round(doc.minSubtotalOre / 100) });
   const kind = doc.kind === "amount" || doc.kind === "shipping" ? doc.kind : "percent";
   return { ok: true, docId: doc._id, limited: isLimited(doc), discount: { code, kind, value: doc.value ?? 0, freeShipping: doc.freeShipping === true } };
 }

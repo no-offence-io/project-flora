@@ -46,7 +46,7 @@ export default async function FooterMobile({ parallax = true, className = "" }: 
 
         <div className="flex flex-col items-center gap-[12px]">
           <nav
-            aria-label="Footer"
+            aria-label={t("aria.footer")}
             className="flex w-[259px] flex-wrap content-center items-center justify-center gap-x-[24px] gap-y-[12px] font-gotham text-paragraph whitespace-nowrap"
           >
             {NAV_LINKS.map((link) => (

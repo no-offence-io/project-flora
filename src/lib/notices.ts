@@ -3,6 +3,7 @@ import { isComingSoon } from "./gate";
 import { createHash } from "node:crypto";
 import { getWriteClient, canWrite } from "@/sanity/lib/write";
 import { getEmailSettings, notifyAddresses } from "./email-settings";
+import { fieldName, productMissingNorwegian } from "./admin/translations";
 import type { NotifyScenario } from "./email-shared";
 import { notificationDocId } from "@/lib/doc-ids";
 
@@ -92,6 +93,13 @@ export async function healthChecks(): Promise<HealthCheck[]> {
       }`,
       { since },
     );
+    // Text that exists in English only shows in English on the Norwegian shop: say which, so it gets translated.
+    const shown = await client.fetch<Record<string, unknown>[]>(`*[_type == "product" && visible != false && !(_id in path("drafts.**"))]{ _id, name, description, "colors": colors[]{ name }, "specs": specs[]{ label, value } }`);
+    const untranslated = shown.map((p) => ({ id: String(p._id), name: (p.name as { _key: string; value?: string }[] | undefined)?.find((n) => n._key === "en")?.value ?? "A product", fields: productMissingNorwegian(p).map(fieldName) })).filter((p) => p.fields.length);
+    if (untranslated.length) {
+      const list = untranslated.slice(0, 6).map((p) => `${p.name} (${[...new Set(p.fields)].join(", ")})`).join("; ");
+      out.push({ kind: "warning", title: untranslated.length === 1 ? `${untranslated[0].name} has text in English only` : `${untranslated.length} products have text in English only`, detail: `${list}${untranslated.length > 6 ? "; and more" : ""}. Until the Norsk boxes are filled in, the Norwegian shop shows these in English.`, href: untranslated.length === 1 ? `/admin/products/${untranslated[0].id}` : "/admin/products" });
+    }
     if (waiting > 0) out.push({ kind: "warning", title: `${waiting} paid order${waiting === 1 ? "" : "s"} waiting more than 3 days`, detail: "Still marked as processing. Mark them shipped once they have gone out.", href: "/admin/orders?status=paid" });
     // One line per kind of thing, not per product: a shop with twenty pieces would otherwise bury
     // what matters. A one-of-a-kind piece is always "down to 1", so it is only mentioned once it has sold.

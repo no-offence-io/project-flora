@@ -1,3 +1,6 @@
+import { getT } from "@/lib/i18n-server";
+import type { Key } from "@/lib/i18n";
+
 /** Care-instruction glyphs from Figma, drawn with `currentColor` so they work on light and dark backgrounds. */
 
 export type CareIconName = "wash30" | "iron" | "noBleach" | "noTumble";
@@ -26,19 +29,20 @@ export function CareIcon({ name, height = 15, className = "" }: { name: CareIcon
   );
 }
 
-export const CARE_INSTRUCTIONS: { icon: CareIconName; label: string }[] = [
-  { icon: "wash30", label: "Wash with similar colors at 30°C" },
-  { icon: "iron", label: "Iron at medium temperature, 150°C" },
-  { icon: "noBleach", label: "Do not bleach" },
-  { icon: "noTumble", label: "Do not tumble dry" },
+/** The four care instructions every piece carries; the words come from the dictionary, in the visitor's language. */
+const CARE: { icon: CareIconName; key: Key }[] = [
+  { icon: "wash30", key: "care.wash30" },
+  { icon: "iron", key: "care.iron" },
+  { icon: "noBleach", key: "care.noBleach" },
+  { icon: "noTumble", key: "care.noTumble" },
 ];
 
 /**
  * Row of care instructions. `layout="row"` is the single line from the sign-up banner and
  * desktop product page; `layout="grid"` is the two-column wrap from the mobile product page.
  */
-export function CareInstructions({
-  items = CARE_INSTRUCTIONS,
+export async function CareInstructions({
+  items,
   layout = "row",
   className = "",
 }: {
@@ -46,6 +50,8 @@ export function CareInstructions({
   layout?: "row" | "grid" | "responsive";
   className?: string;
 }) {
+  const t = await getT();
+  items ??= CARE.map((c) => ({ icon: c.icon, label: t(c.key) }));
   const grid = layout === "grid";
   const responsive = layout === "responsive";
   return (

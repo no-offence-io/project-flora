@@ -129,7 +129,7 @@ export function NavMenuOverlay({ lang = "en", logoSrc = "/footer/flora-logo.svg"
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Navigation"
+      aria-label={t("aria.navigation")}
       aria-hidden={!isOpen}
       inert={!isOpen}
       className={`fixed inset-0 z-50 overflow-hidden p-[24px] text-white transition-[opacity,visibility] md:p-[42px] ${
@@ -152,7 +152,7 @@ export function NavMenuOverlay({ lang = "en", logoSrc = "/footer/flora-logo.svg"
       </div>
 
       {/* Wordmark, desktop only */}
-      <Link href="/" aria-label="Flöra home" onClick={onLink("/")} className="relative hidden md:block">
+      <Link href="/" aria-label={t("aria.home")} onClick={onLink("/")} className="relative hidden md:block">
         <Image
           src={logoSrc}
           alt="Flöra"
@@ -176,7 +176,7 @@ export function NavMenuOverlay({ lang = "en", logoSrc = "/footer/flora-logo.svg"
 
       {/* Links, centered on the screen */}
       <nav
-        aria-label="Primary"
+        aria-label={t("aria.primary")}
         className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-[24px] font-americana text-big-header-mobile capitalize whitespace-nowrap md:flex-row md:gap-[60px] md:text-big-header-desktop"
       >
         {MENU_LINKS.map((link, i) => (

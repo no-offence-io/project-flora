@@ -71,6 +71,17 @@ const en = {
   "theme.light": "Light", "theme.dark": "Dark", "theme.auto": "Auto",
   "newsletter.unsubscribeTitle": "Unsubscribe – Flöra", "newsletter.unsubscribed": "You're unsubscribed", "newsletter.unsubscribedText": "You won't get any more newsletters from us. You can sign up again any time at the bottom of the shop.",
   "newsletter.unsubscribeFailed": "That link didn't work", "newsletter.unsubscribeFailedText": "The unsubscribe link looks incomplete. Reply to the newsletter and we'll take you off the list by hand.",
+  "hero.intro": "FLÖRA is natural fabrics, honest production, and respect the bodies wearing them. Everything about FLÖRA will be 100% transparent, we won’t hide anything. We are far from perfect, but we are honest. So you will know exactly what you’re getting.",
+  "shop.intro": "Browse upcoming garments in the Permanent Collection and sign up for notifications on each product page to be the first to know when they’re available.",
+  "signup.title": "Join the family",
+  "signup.description": "We've spent the last months developing a collection built around one idea: movement should feel as good as it looks. Soft, considered fabrics. Cuts that hold their shape. Pieces made to move from the studio into the rest of your day.",
+  "care.wash30": "Wash with similar colors at 30°C", "care.iron": "Iron at medium temperature, 150°C", "care.noBleach": "Do not bleach", "care.noTumble": "Do not tumble dry",
+  "aria.home": "Flöra home", "aria.primary": "Primary", "aria.footer": "Footer", "aria.navigation": "Navigation", "aria.theme": "Theme", "aria.countryCode": "Country code",
+  "err.chooseColour": "Please choose a colour for {name}", "err.chooseSize": "Please choose a size for {name}", "err.chooseSizeOrTailored": "Please choose a size, or made to measure, for {name}",
+  "err.addMeasurements": "Please add your measurements for {name}", "err.soldOut": "{name} is sold out", "err.onlyLeft": "Only {count} of {name} available",
+  "err.unknownProduct": "One of the items is no longer in the shop. Please remove it from your cart.",
+  "err.tooManyPayments": "Too many payments started from here. Please try again in a little while.", "err.tooManyCodes": "Too many codes tried from here. Please try again in an hour.", "err.payStart": "Could not start payment. Please try again.",
+  "code.notValid": "That code is not valid.", "code.notYet": "That code is not active yet.", "code.expired": "That code has expired.", "code.usedUp": "That code has been used up.", "code.minimum": "That code needs an order of at least {amount} kr.",
 } as const;
 
 export type Key = keyof typeof en;
@@ -141,6 +152,17 @@ const no: Record<Key, string> = {
   "theme.light": "Lys", "theme.dark": "Mørk", "theme.auto": "Auto",
   "newsletter.unsubscribeTitle": "Meld deg av – Flöra", "newsletter.unsubscribed": "Du er meldt av", "newsletter.unsubscribedText": "Du får ikke flere nyhetsbrev fra oss. Du kan melde deg på igjen når som helst nederst i butikken.",
   "newsletter.unsubscribeFailed": "Lenken virket ikke", "newsletter.unsubscribeFailedText": "Avmeldingslenken ser ufullstendig ut. Svar på nyhetsbrevet, så tar vi deg av listen manuelt.",
+  "hero.intro": "FLÖRA er naturlige stoffer, ærlig produksjon og respekt for kroppene som bærer dem. Alt ved FLÖRA skal være 100 % åpent, vi skjuler ingenting. Vi er langt fra perfekte, men vi er ærlige. Så du vet nøyaktig hva du får.",
+  "shop.intro": "Se plaggene som kommer i den permanente kolleksjonen, og meld deg på varsling på hver produktside for å være den første som får vite når de er tilgjengelige.",
+  "signup.title": "Bli en del av familien",
+  "signup.description": "Vi har brukt de siste månedene på å utvikle en kolleksjon bygget rundt én idé: bevegelse skal føles like godt som det ser ut. Myke, gjennomtenkte stoffer. Snitt som holder formen. Plagg laget for å bli med fra studioet og ut i resten av dagen.",
+  "care.wash30": "Vaskes med lignende farger på 30 °C", "care.iron": "Strykes på middels temperatur, 150 °C", "care.noBleach": "Skal ikke blekes", "care.noTumble": "Skal ikke tørkes i trommel",
+  "aria.home": "Flöra, til forsiden", "aria.primary": "Hovedmeny", "aria.footer": "Bunnmeny", "aria.navigation": "Navigasjon", "aria.theme": "Tema", "aria.countryCode": "Landskode",
+  "err.chooseColour": "Velg en farge for {name}", "err.chooseSize": "Velg en størrelse for {name}", "err.chooseSizeOrTailored": "Velg en størrelse, eller skreddersydd, for {name}",
+  "err.addMeasurements": "Legg inn målene dine for {name}", "err.soldOut": "{name} er utsolgt", "err.onlyLeft": "Bare {count} av {name} tilgjengelig",
+  "err.unknownProduct": "En av varene finnes ikke lenger i butikken. Fjern den fra handlekurven.",
+  "err.tooManyPayments": "For mange betalinger er startet herfra. Prøv igjen om litt.", "err.tooManyCodes": "For mange koder er prøvd herfra. Prøv igjen om en time.", "err.payStart": "Kunne ikke starte betalingen. Prøv igjen.",
+  "code.notValid": "Den koden er ikke gyldig.", "code.notYet": "Den koden er ikke aktiv ennå.", "code.expired": "Den koden har utløpt.", "code.usedUp": "Den koden er brukt opp.", "code.minimum": "Den koden krever en bestilling på minst {amount} kr.",
 };
 
 const DICT: Record<Lang, Record<Key, string>> = { en, no };

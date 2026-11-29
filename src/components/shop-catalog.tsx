@@ -7,9 +7,6 @@ import { toSlideshowProduct, type Product } from "@/lib/catalog-types";
 import { useT } from "@/components/i18n-provider";
 import { search, type SearchField } from "@/lib/search";
 
-const INTRO =
-  "Browse upcoming garments in the Permanent Collection and sign up for notifications on each product page to be the first to know when they’re available.";
-
 /**
  * Shop page content from Figma "Desktop products page" (85:2413) and "Mobile products page" (85:2350):
  * title with search (desktop) or intro (mobile), the category filter, and the product grid.
@@ -37,7 +34,7 @@ export default function ShopCatalog({ products, title = "All items" }: { product
     <div className="flex flex-col gap-[60px] md:gap-0">
       <header className="flex flex-col gap-[24px] px-[24px] md:flex-row md:items-start md:justify-between md:px-[42px] md:pt-[42px] md:pb-[60px]">
         <h1 className="m-0 font-americana text-big-header-mobile capitalize text-black md:text-big-header-desktop">{title}</h1>
-        <p className="font-gotham text-paragraph text-black/70 md:hidden">{INTRO}</p>
+        <p className="font-gotham text-paragraph text-black/70 md:hidden">{t("shop.intro")}</p>
         <label className="hidden md:block">
           <span className="sr-only">{t("shop.search")}</span>
           <input

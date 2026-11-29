@@ -18,7 +18,7 @@ const NAV_TEXT = "flex items-center gap-[24px] lg:gap-[42px] font-americana text
 
 function Logo({ src }: { src: string }) {
   return (
-    <Link href="/" aria-label="Flöra home" className="shrink-0">
+    <Link href="/" aria-label="Flöra" className="shrink-0">
       <Image
         src={src}
         alt="Flöra"
@@ -33,9 +33,6 @@ function Logo({ src }: { src: string }) {
     </Link>
   );
 }
-
-const INTRO =
-  "FLÖRA is natural fabrics, honest production, and respect the bodies wearing them. Everything about FLÖRA will be 100% transparent, we won’t hide anything. We are far from perfect, but we are honest. So you will know exactly what you’re getting.";
 
 export type HeroLogoPosition = "left" | "center";
 
@@ -78,7 +75,7 @@ export default async function FrontHeroDesktop({
         {logoPosition === "center" ? (
           /* Wordmark centred with two links each side: Shop, Values | FLÖRA | About, Cart */
           <header className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-[42px]">
-            <nav aria-label="Primary" className={`${NAV_TEXT} justify-end`}>
+            <nav aria-label={t("aria.primary")} className={`${NAV_TEXT} justify-end`}>
               {NAV_LINKS.slice(0, 2).map((link) => (
                 <Link key={t(link.key)} href={link.href}>
                   <RolloverText text={t(link.key)} capitalize />
@@ -100,7 +97,7 @@ export default async function FrontHeroDesktop({
           <header className="flex w-full items-start justify-between">
             <Logo src={logo} />
             <div className="flex items-start gap-[24px] lg:gap-[120px]">
-              <nav aria-label="Primary" className={NAV_TEXT}>
+              <nav aria-label={t("aria.primary")} className={NAV_TEXT}>
                 {NAV_LINKS.map((link) => (
                   <Link key={t(link.key)} href={link.href}>
                     <RolloverText text={t(link.key)} capitalize />
@@ -114,7 +111,7 @@ export default async function FrontHeroDesktop({
 
         {/* Equal side columns keep the cue on the page's centre; the intro narrows before it could touch it. */}
         <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-[24px]">
-          <p className="max-w-[521px] font-gotham text-paragraph">{INTRO}</p>
+          <p className="max-w-[521px] font-gotham text-paragraph">{t("hero.intro")}</p>
           <ScrollCue />
         </div>
       </div>

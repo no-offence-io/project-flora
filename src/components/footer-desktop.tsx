@@ -45,7 +45,7 @@ export default async function FooterDesktop({ parallax = true, className = "" }:
 
       <div className="relative flex flex-col items-center gap-[12px]">
         <nav
-          aria-label="Footer"
+          aria-label={t("aria.footer")}
           className="flex items-start gap-[24px] font-gotham text-paragraph whitespace-nowrap"
         >
           {NAV_LINKS.map((link) => (

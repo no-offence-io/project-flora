@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
+
 import { useState } from "react";
 import "flag-icons/css/flag-icons.min.css";
 import Chevron from "./chevron";
@@ -11,6 +13,7 @@ import { COUNTRY_CODES, getCountryCode } from "@/data/country-codes";
  * Option labels start with the country name so typing "nor" jumps to Norway.
  */
 export default function PhonePrefixSelect({ name = "phone-prefix", defaultIso = "NO" }: { name?: string; defaultIso?: string }) {
+  const t = useT();
   const [iso, setIso] = useState(defaultIso);
   const selected = getCountryCode(iso) ?? COUNTRY_CODES[0];
 
@@ -24,7 +27,7 @@ export default function PhonePrefixSelect({ name = "phone-prefix", defaultIso = 
       <Chevron className="pointer-events-none absolute top-1/2 right-[12px] -translate-y-1/2" />
 
       <label className="absolute inset-0">
-        <span className="sr-only">Country code</span>
+        <span className="sr-only">{t("aria.countryCode")}</span>
         <select
           name={name}
           value={iso}

@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/i18n-provider";
+
 import { useState } from "react";
 import { THEME_COOKIE, type Theme } from "@/lib/theme-shared";
 
@@ -28,11 +30,12 @@ function saveTheme(next: Theme) {
  * remembered for this browser. Applied at once by swapping the class on <html>.
  */
 export default function ThemeSwitch({ current, labels, tone = "light", className = "" }: { current: Theme; labels: Record<Theme, string>; tone?: "dark" | "light"; className?: string }) {
+  const t = useT();
   const [theme, setTheme] = useState<Theme>(current);
   const on = tone === "dark" ? "text-black" : "text-white";
   const off = tone === "dark" ? "text-black/50" : "text-white/50";
   return (
-    <span role="radiogroup" aria-label="Theme" className={`inline-flex items-center font-gotham text-paragraph whitespace-nowrap ${className}`}>
+    <span role="radiogroup" aria-label={t("aria.theme")} className={`inline-flex items-center font-gotham text-paragraph whitespace-nowrap ${className}`}>
       {(["light", "dark", "auto"] as const).map((value, i) => (
         <span key={value} className="inline-flex items-center">
           {i > 0 && <span className={off}>&nbsp;–&nbsp;</span>}

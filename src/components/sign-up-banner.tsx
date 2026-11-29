@@ -2,6 +2,7 @@ import SignUpBannerDesktop from "./sign-up-banner-desktop";
 import SignUpBannerMobile from "./sign-up-banner-mobile";
 import type { SignUpBannerVariant } from "./sign-up-banner-shared";
 import { getSiteCopy } from "@/lib/catalog";
+import { getT } from "@/lib/i18n-server";
 
 /** Renders the mobile card below the `md` breakpoint and the desktop banner from `md` up. */
 export default async function SignUpBanner({
@@ -17,7 +18,9 @@ export default async function SignUpBanner({
   parallax?: boolean;
   className?: string;
 }) {
-  const copy = await getSiteCopy();
+  // What Settings holds, in the visitor's language; the built-in wording, in that language too, where nothing has been written.
+  const [site, t] = await Promise.all([getSiteCopy(), getT()]);
+  const copy = { ...site, signUpTitle: site.signUpTitle || t("signup.title"), signUpText: site.signUpText || t("signup.description") };
   return (
     <>
       <div className={`md:hidden ${className}`}>

@@ -10,7 +10,7 @@ export default function LanguageSwitch({ current, tone = "dark", className = "" 
   const on = tone === "dark" ? "text-black" : "text-white";
   const off = tone === "dark" ? "text-black/50" : "text-white/50";
   return (
-    <span className={`inline-flex items-center font-gotham text-paragraph whitespace-nowrap ${className}`} aria-label="Language">
+    <span className={`inline-flex items-center font-gotham text-paragraph whitespace-nowrap ${className}`} aria-label="Language / Språk">
       {(["en", "no"] as const).map((lang, i) => (
         <span key={lang} className="inline-flex items-center">
           {i > 0 && <span className={off}>&nbsp;–&nbsp;</span>}

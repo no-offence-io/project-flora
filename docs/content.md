@@ -58,6 +58,13 @@ coalesce(field[_key == $lang][0].value, field[_key == "en"][0].value)
 
 A half-translated site therefore shows English where Norwegian is missing rather than a gap.
 
+One language at a time, all the way through. Everything a visitor reads follows the language chosen:
+the pages and products from Sanity, the interface from the dictionary, and what the checkout says
+back when it refuses something (`src/lib/cart-lines.ts`, `src/lib/discounts.ts` take the
+translator). The one exception is by design: product names are English in both languages. The
+dashboard warns under Notifications when a visible product has text in English only
+(`src/lib/admin/translations.ts`), since that is how a Norwegian page ends up half in English.
+
 The language switch sets a cookie through a server action, so it works without JavaScript. The
 interface texts (navigation, cart, checkout, emails) come from one dictionary, `src/lib/i18n.ts`:
 server components call `await getT()`, client components call `useT()`. Add a string by adding a key

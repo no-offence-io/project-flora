@@ -6,9 +6,7 @@ import HeroVideo from "./hero-video";
 import { BurgerButton } from "./nav-menu";
 import ScrollCue from "./scroll-cue";
 import { getLogoSrc } from "@/lib/brand";
-
-const INTRO =
-  "FLÖRA is natural fabrics, honest production, and respect the bodies wearing them. Everything about FLÖRA will be 100% transparent, we won’t hide anything. We are far from perfect, but we are honest. So you will know exactly what you’re getting.";
+import { getT } from "@/lib/i18n-server";
 
 export default async function FrontHeroMobile({
   parallax = true,
@@ -22,7 +20,7 @@ export default async function FrontHeroMobile({
   videoFit?: MediaTransform;
   className?: string;
 }) {
-  const logo = await getLogoSrc();
+  const [logo, t] = await Promise.all([getLogoSrc(), getT()]);
   return (
     <section
       data-keep-colors
@@ -43,7 +41,7 @@ export default async function FrontHeroMobile({
 
       {/* Mobile navbar: wordmark left, cart and burger right */}
       <header className="relative flex w-full items-start justify-between">
-        <Link href="/" aria-label="Flöra home">
+        <Link href="/" aria-label={t("aria.home")}>
           <Image
             src={logo}
             alt="Flöra"
@@ -64,7 +62,7 @@ export default async function FrontHeroMobile({
       </header>
 
       <div className="relative flex w-full flex-col items-center gap-[24px]">
-        <p className="w-full font-gotham text-paragraph">{INTRO}</p>
+        <p className="w-full font-gotham text-paragraph">{t("hero.intro")}</p>
         <ScrollCue />
       </div>
     </section>

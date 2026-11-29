@@ -29,7 +29,7 @@ export default async function Navbar({ tone = "dark", className = "" }: { tone?:
     <header data-site-nav className={`w-full ${color} ${className}`}>
       {/* Mobile: large wordmark, cart, burger */}
       <div className="flex items-start justify-between p-[24px] md:hidden">
-        <Link href="/" aria-label="Flöra home">
+        <Link href="/" aria-label={t("aria.home")}>
           <Image
             src={logo}
             alt="Flöra"
@@ -47,7 +47,7 @@ export default async function Navbar({ tone = "dark", className = "" }: { tone?:
 
       {/* Desktop: small wordmark, Gotham links, cart */}
       <div className="hidden items-center justify-between px-[42px] py-[12px] md:flex">
-        <Link href="/" aria-label="Flöra home">
+        <Link href="/" aria-label={t("aria.home")}>
           <Image
             src={logo}
             alt="Flöra"
@@ -57,7 +57,7 @@ export default async function Navbar({ tone = "dark", className = "" }: { tone?:
           />
         </Link>
         <div className="flex items-center gap-[120px]">
-          <nav aria-label="Primary" className="flex items-center gap-[42px] font-gotham text-paragraph whitespace-nowrap">
+          <nav aria-label={t("aria.primary")} className="flex items-center gap-[42px] font-gotham text-paragraph whitespace-nowrap">
             {NAV_LINKS.map((link) => (
               <Link key={link.key} href={link.href}>
                 <RolloverText text={t(link.key)} />

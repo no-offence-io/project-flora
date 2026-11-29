@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cartOverStock, quoteLine, type LineProduct } from "./cart-lines";
+import { translator } from "./i18n";
 
 const sized: LineProduct = { name: "Wrap Skirt", priceOre: 89_000, stock: 0, sizing: "sizes", sizes: [{ label: "S", stock: 2 }, { label: "M", stock: 0 }], tailored: false, tailoredExtraOre: 0 };
 const both: LineProduct = { ...sized, tailored: true, tailoredExtraOre: 30_000 };
@@ -85,5 +86,29 @@ describe("cartOverStock", () => {
     expect(cartOverStock([line(both, { id: "wrap", quantity: 5, measurements: m }), line(both, { id: "wrap", quantity: 2, size: "S" })])).toBeNull();
     const uncounted: LineProduct = { ...oneSize, trackStock: false };
     expect(cartOverStock([line(uncounted, { id: "boho", quantity: 9 }), line(uncounted, { id: "boho", quantity: 9 })])).toBeNull();
+  });
+});
+
+describe("what the checkout says, in Norwegian", () => {
+  const no = translator("no");
+  it("refuses in the customer's language, and keeps the product's name as it is", () => {
+    expect(quoteLine(sized, { id: "wrap", quantity: 3, size: "S" }, no)).toEqual({ error: "Bare 2 av Wrap Skirt (S) tilgjengelig" });
+    expect(quoteLine(sized, { id: "wrap", quantity: 1, size: "M" }, no)).toEqual({ error: "Wrap Skirt (M) er utsolgt" });
+    expect(quoteLine(sized, { id: "wrap", quantity: 1 }, no)).toEqual({ error: "Velg en størrelse for Wrap Skirt" });
+    expect(quoteLine(both, { id: "wrap", quantity: 1 }, no)).toEqual({ error: "Velg en størrelse, eller skreddersydd, for Wrap Skirt" });
+    expect(quoteLine(measured, { id: "top", quantity: 1 }, no)).toEqual({ error: "Legg inn målene dine for Miss Flow Top" });
+    expect(quoteLine({ ...oneSize, colours: ["Rust", "Taupe"] }, { id: "boho", quantity: 1 }, no)).toEqual({ error: "Velg en farge for Boho 1/1" });
+  });
+  it("says the whole-cart refusal in Norwegian too", () => {
+    const three: LineProduct = { ...oneSize, name: "Tie Top", stock: 3, colours: ["Rust", "Taupe"] };
+    const line = (colour: string) => ({ product: three, line: (quoteLine(three, { id: "tie", quantity: 2, colour }) as { line: Parameters<typeof cartOverStock>[0][number]["line"] }).line });
+    expect(cartOverStock([line("Rust"), line("Taupe")], no)).toBe("Bare 3 av Tie Top tilgjengelig");
+  });
+  it("has every refusal and every code message in both languages, and different", () => {
+    const en = translator("en");
+    for (const key of ["err.chooseColour", "err.chooseSize", "err.chooseSizeOrTailored", "err.addMeasurements", "err.soldOut", "err.onlyLeft", "err.unknownProduct", "err.tooManyPayments", "err.tooManyCodes", "err.payStart", "code.notValid", "code.notYet", "code.expired", "code.usedUp", "code.minimum", "hero.intro", "shop.intro", "signup.title", "signup.description", "care.wash30", "care.iron", "care.noBleach", "care.noTumble"] as const) {
+      expect(no(key).length).toBeGreaterThan(3);
+      expect(no(key)).not.toBe(en(key));
+    }
   });
 });
