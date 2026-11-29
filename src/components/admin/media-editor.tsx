@@ -6,13 +6,17 @@ import { pickableMedia, type PickableAsset } from "@/app/admin/(app)/media-actio
 import { getText, type LocalizedString } from "@/lib/admin/localized";
 import { isDefaultTransform, mediaStyle, SCALE_MAX, SCALE_MIN, SHIFT_MAX, type MediaTransform } from "@/lib/media-transform";
 import { PORTRAIT_FRAME, type Frame } from "@/lib/media-frames";
+import { uploadFile } from "@/lib/admin/upload-client";
 
 /*
  * One picture or video on a dashboard form, with an Edit view: move and resize it inside a box
  * shaped like the one the site draws it in, swap it for a new upload or a file from the media
  * bank, name it, or take it away. Everything it decides goes to the surrounding <form> as plain
- * fields (`${name}`, `${name}.existing`, `${name}.remove`, `${name}.scale`, `${name}.x`,
- * `${name}.y`, `${name}.alt.en`, `${name}.alt.no`), which src/lib/admin/media.ts reads.
+ * fields (`${name}.existing`, `${name}.remove`, `${name}.scale`, `${name}.x`, `${name}.y`,
+ * `${name}.alt.en`, `${name}.alt.no`), which src/lib/admin/media.ts reads.
+ *
+ * A new file is uploaded by itself the moment it is chosen (lib/admin/upload-client.ts) and the
+ * form only ever carries the id it got back, never the file: a save cannot be too big to send.
  *
  * Resizing is by gesture, never a slider: pinch on a touch screen or a trackpad, scroll to move,
  * and on a pointer screen the corners of the picture are handles that drag like Figma's. The
@@ -68,6 +72,9 @@ export default function MediaEditor({
   const [ref, setRef] = useState(current?._ref ?? "");
   const [src, setSrc] = useState<string | null>(current?.url ?? null);
   const [fileName, setFileName] = useState<string | null>(null);
+  /** How far a new file has got, 0 to 1, while it is on its way; and what went wrong if it didn't arrive. */
+  const [uploading, setUploading] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
   const [t, setT] = useState<T>(() => fromCurrent(current));
   const [altEn, setAltEn] = useState(getText(current?.alt ?? undefined, "en"));
@@ -77,14 +84,36 @@ export default function MediaEditor({
   const [frameIndex, setFrameIndex] = useState(0);
   const shownFrame = frames[Math.min(frameIndex, frames.length - 1)];
 
-  // A file chosen in the hidden input: preview it straight away; the server uploads it on save.
-  const onFile = () => {
-    const file = fileInput.current?.files?.[0];
+  // A file chosen in the hidden input: shown straight away, and sent on its own while the person
+  // carries on. If it doesn't arrive, the field goes back to what it held and says why.
+  const onFile = async () => {
+    const input = fileInput.current;
+    const file = input?.files?.[0];
     if (!file) return;
-    setSrc(URL.createObjectURL(file));
+    input.value = "";
+    const before = { ref, src, fileName, removed, t };
+    const preview = URL.createObjectURL(file);
+    setSrc(preview);
     setFileName(file.name);
     setRemoved(false);
     setT(DEFAULT_T);
+    setUploadError(null);
+    setUploading(0);
+    try {
+      const stored = await uploadFile(file, setUploading);
+      setRef(stored.id);
+      setSrc(stored.url);
+    } catch (err) {
+      setRef(before.ref);
+      setSrc(before.src);
+      setFileName(before.fileName);
+      setRemoved(before.removed);
+      setT(before.t);
+      setUploadError(`${file.name} was not added. ${err instanceof Error ? err.message : "The upload did not go through."}`);
+    } finally {
+      setUploading(null);
+      URL.revokeObjectURL(preview);
+    }
   };
   const pick = (asset: PickableAsset) => {
     if (fileInput.current) fileInput.current.value = "";
@@ -120,7 +149,18 @@ export default function MediaEditor({
           <Preview src={shown} kind={kind} frame={shownFrame} t={isPlaceholder ? DEFAULT_T : t} dark={dark} className="w-full" />
         </button>
         <div className="flex min-w-0 flex-1 flex-col items-start gap-[8px] font-gotham text-paragraph text-black">
-          {summary && <span className="text-[11px] leading-normal text-black/50">{summary}</span>}
+          {uploading !== null ? (
+            <span className="text-[11px] leading-normal text-black" role="status">
+              Uploading {fileName}… {Math.round(uploading * 100)}%
+            </span>
+          ) : (
+            summary && <span className="text-[11px] leading-normal text-black/50">{summary}</span>
+          )}
+          {uploadError && (
+            <span className="text-[11px] leading-normal text-[#b00020]" role="alert">
+              {uploadError}
+            </span>
+          )}
           {!shown && !summary && <span className="text-[11px] leading-normal text-black/50">Nothing here yet.</span>}
           {crop && shown && !isPlaceholder && !isDefaultTransform(toTransform(t)) && <span className="text-[11px] leading-normal text-black/50">Scaled to {Math.round(t.scale * 100)}%{t.x || t.y ? ", moved" : ""}.</span>}
           <button type="button" onClick={() => setOpen(true)} className="border border-black px-[12px] py-[8px] text-paragraph text-black transition-colors hover:bg-black hover:text-white">
@@ -131,7 +171,7 @@ export default function MediaEditor({
       </div>
 
       {/* The form's view of this field. The file input is always mounted, so a chosen file survives the editor closing. */}
-      <input ref={fileInput} type="file" name={name} accept={accepts} onChange={onFile} className="hidden" tabIndex={-1} />
+      <input ref={fileInput} type="file" accept={accepts} onChange={onFile} className="hidden" tabIndex={-1} />
       <input type="hidden" name={`${name}.existing`} value={removed ? "" : ref} />
       <input type="hidden" name={`${name}.remove`} value={removed ? "on" : ""} />
       {crop && (

@@ -59,6 +59,10 @@ export async function sweep(): Promise<SweepResult> {
     result.counters = stale.length;
   }
 
+  // Pieces of uploads that were abandoned half way (see /admin/upload).
+  const pieces = await client.fetch<string[]>(`*[_type == "sanity.fileAsset" && label == "upload-part" && _createdAt < $cutoff][0...200]._id`, { cutoff: new Date(now - DAY).toISOString() });
+  for (const id of pieces) await client.delete(id).catch(() => {});
+
   // Last, and never in the way of the rest: a fault here is reported, not thrown.
   try {
     const run = await continueImport();

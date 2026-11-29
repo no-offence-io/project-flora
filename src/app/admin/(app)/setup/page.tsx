@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/admin/session";
 import { emailConfigured } from "@/lib/notify";
 import { fromHeader, getEmailSettings } from "@/lib/email-settings";
 import { vippsConfigured, vippsEnv } from "@/lib/vipps";
+import SafeForm from "@/components/admin/safe-form";
 
 /**
  * Every outside service the shop leans on, with whether it is connected and exactly what to paste
@@ -107,12 +108,12 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
             )}
             {it.title.startsWith("Email") && emailConfigured() && (
               <div className="flex flex-col gap-[12px] md:max-w-[320px]">
-                <form action={sendTestEmails}>
+                <SafeForm action={sendTestEmails}>
                   <Button>Send test emails to {admin.email}</Button>
-                </form>
-                <form action={sendSampleNewsletter}>
+                </SafeForm>
+                <SafeForm action={sendSampleNewsletter}>
                   <Button>Send a sample newsletter</Button>
-                </form>
+                </SafeForm>
               </div>
             )}
           </Card>

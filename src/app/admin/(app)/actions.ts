@@ -176,6 +176,15 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
     const value = await readImageField(formData, `image_${key}`);
     if (value) images.push({ _key: key, ...value });
   }
+  // Photos added in the editor were uploaded when they were chosen (see product-photos.tsx); what
+  // arrives here is each one's key and the id of the stored file. The key is the editor's, so that a
+  // colour can already point at a photo that was only just added.
+  const newKeys = formData.getAll("newImageKey").map(String);
+  formData.getAll("newImageRef").map(String).forEach((ref, i) => {
+    const key = newKeys[i] ?? "";
+    if (!/^image-[a-f0-9]{40}-\d+x\d+-[a-z0-9]+$/.test(ref) || !/^[a-z0-9]{6,32}$/.test(key) || images.some((img) => img._key === key)) return;
+    images.push({ _key: key, _type: "localizedImage", asset: { _type: "reference", _ref: ref } });
+  });
   for (const file of formData.getAll("newImages")) {
     if (!(file instanceof File) || file.size === 0) continue;
     const assetId = await uploadImage(file);

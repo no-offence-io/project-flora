@@ -1,6 +1,7 @@
 import { deleteDiscount, saveDiscount } from "@/app/admin/(app)/actions";
 import { Button, Card, Checkbox, Input, Labelled, Muted, Select, Subheading } from "@/components/admin/ui";
 import { oreToKroner } from "@/lib/admin/sanity";
+import SafeForm from "@/components/admin/safe-form";
 
 
 export type DiscountDoc = {
@@ -30,7 +31,7 @@ export default function DiscountForm({ discount }: { discount: DiscountDoc | nul
   const d = discount;
   const kind = d?.kind ?? "percent";
   return (
-    <form action={saveDiscount} className="flex max-w-[860px] flex-col gap-[42px]">
+    <SafeForm action={saveDiscount} also={{ delete: deleteDiscount }} className="flex max-w-[860px] flex-col gap-[42px]">
       {d && <input type="hidden" name="id" value={d._id} />}
       <Card>
         <Subheading>Code</Subheading>
@@ -78,11 +79,11 @@ export default function DiscountForm({ discount }: { discount: DiscountDoc | nul
       <div className="flex flex-col gap-[12px] md:max-w-[320px]">
         <Button>{d ? "Save" : "Create code"}</Button>
         {d && (
-          <button type="submit" formAction={deleteDiscount} className="font-gotham text-paragraph text-black/50 underline hover:text-black transition-colors">
+          <button type="submit" name="_do" value="delete" data-confirm="Delete this code? It cannot be brought back." formNoValidate className="font-gotham text-paragraph text-black/50 underline hover:text-black transition-colors">
             Delete this code
           </button>
         )}
       </div>
-    </form>
+    </SafeForm>
   );
 }

@@ -10,6 +10,9 @@ import { readLocalizedString, type LocalizedString } from "./localized";
  * `photo.alt.no` (its name); see readFit and readImageField.
  */
 
+/** Marks the pieces of a file on its way in (see /admin/upload); the sweep clears any left behind. */
+export const UPLOAD_PART_LABEL = "upload-part";
+
 const MAX_IMAGE = 15 * 1024 * 1024;
 const MAX_VIDEO = 60 * 1024 * 1024;
 

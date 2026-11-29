@@ -1,6 +1,8 @@
 import Image from "next/image";
 import ColourList from "@/components/admin/colour-list";
 import ShowWhen from "@/components/admin/show-when";
+import SafeForm from "@/components/admin/safe-form";
+import { NewPhotos, ProductPhotos } from "@/components/admin/product-photos";
 import { deleteProduct, makeGif, removeGif, saveProduct } from "@/app/admin/(app)/actions";
 import { ImageField, productFrames } from "@/components/admin/media-field";
 import { Bilingual, Button, Card, Checkbox, Input, Labelled, Muted, Select, Subheading } from "@/components/admin/ui";
@@ -66,7 +68,8 @@ export default function ProductForm({ product }: { product: ProductDoc | null })
   const specSlots = [...(p?.specs ?? []), null];
 
   return (
-    <form action={saveProduct} className="flex flex-col gap-[24px]">
+    <SafeForm action={saveProduct} also={{ gif: makeGif, removeGif, delete: deleteProduct }} className="flex flex-col gap-[24px]">
+      <ProductPhotos saved={photos.map((img) => ({ key: img._key, ref: img.asset!._ref, url: img.url! }))}>
       {p && <input type="hidden" name="id" value={p._id} />}
 
       <div className="grid items-start gap-[24px] lg:grid-cols-2 lg:gap-[24px]">
@@ -123,15 +126,13 @@ export default function ProductForm({ product }: { product: ProductDoc | null })
             ) : (
               <Muted>No photos yet.</Muted>
             )}
-            <Labelled label="Add photos" hint="JPG or PNG, up to 15 MB each. Add every photo here, the ones for each colour too; save, and then pick a colour's photos below.">
-              <input type="file" name="newImages" accept="image/*" multiple className="font-gotham text-paragraph file:mr-[12px] file:border file:border-black/20 file:bg-transparent file:px-[12px] file:py-[8px] file:font-gotham file:text-paragraph file:text-black" />
-            </Labelled>
+            <NewPhotos />
           </Card>
 
           <Card>
             <Subheading>Colours</Subheading>
             <div className="h-px w-full bg-black/25" />
-            <Muted>Only for a piece that comes in more than one colour. For each colour, tap the photos that show it; the colour dot and the name fill in by themselves. Customers then choose a colour on the product page, and the order says which.</Muted>
+            <Muted>Only for a piece that comes in more than one colour. For each colour, tap the photos that show it, or add a new photo right there; the colour dot and the name fill in by themselves. Customers then choose a colour on the product page, and the order says which.</Muted>
             <ColourList photos={photos.map((img) => ({ key: img._key, ref: img.asset!._ref, url: img.url! }))} saved={p?.colors ?? []} />
           </Card>
         </div>
@@ -249,16 +250,16 @@ export default function ProductForm({ product }: { product: ProductDoc | null })
                 {/* A GIF must bypass the optimiser, which would freeze it to its first frame. */}
                 <Image src={p.gif} alt="" width={240} height={300} unoptimized className="h-auto w-[240px] border-[0.25px] border-black/25" />
                 <div className="flex gap-[12px]">
-                  <button type="submit" formAction={makeGif} formNoValidate className="font-gotham text-paragraph text-black underline transition-opacity hover:opacity-70">
+                  <button type="submit" name="_do" value="gif" formNoValidate className="font-gotham text-paragraph text-black underline transition-opacity hover:opacity-70">
                     Make it again
                   </button>
-                  <button type="submit" formAction={removeGif} formNoValidate className="font-gotham text-paragraph text-black/50 underline transition-colors hover:text-black">
+                  <button type="submit" name="_do" value="removeGif" formNoValidate className="font-gotham text-paragraph text-black/50 underline transition-colors hover:text-black">
                     Remove
                   </button>
                 </div>
               </div>
             ) : p ? (
-              <button type="submit" formAction={makeGif} formNoValidate disabled={(p.gifSources ?? []).length === 0} className="flex w-full items-center justify-center bg-black p-[12px] font-gotham text-paragraph text-white disabled:cursor-not-allowed disabled:opacity-50 md:max-w-[320px]">
+              <button type="submit" name="_do" value="gif" formNoValidate disabled={(p.gifSources ?? []).length === 0} className="flex w-full items-center justify-center bg-black p-[12px] font-gotham text-paragraph text-white disabled:cursor-not-allowed disabled:opacity-50 md:max-w-[320px]">
                 Make a GIF from {(p.gifSources ?? []).length} photo{(p.gifSources ?? []).length === 1 ? "" : "s"}
               </button>
             ) : (
@@ -267,7 +268,7 @@ export default function ProductForm({ product }: { product: ProductDoc | null })
           </Card>
 
           {p && (
-            <button type="submit" formAction={deleteProduct} formNoValidate className="self-start font-gotham text-paragraph text-black/50 underline transition-colors hover:text-black">
+            <button type="submit" name="_do" value="delete" data-confirm={`Delete ${getText(p.name, "en") || "this product"}? It disappears from the shop at once and cannot be brought back.`} formNoValidate className="self-start font-gotham text-paragraph text-black/50 underline transition-colors hover:text-black">
               Delete this product
             </button>
           )}
@@ -281,6 +282,7 @@ export default function ProductForm({ product }: { product: ProductDoc | null })
         </div>
         <span className="hidden font-gotham text-[11px] leading-normal text-black/50 md:inline">Nothing changes in the shop until you save.</span>
       </div>
-    </form>
+      </ProductPhotos>
+    </SafeForm>
   );
 }

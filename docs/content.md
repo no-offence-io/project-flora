@@ -77,6 +77,15 @@ address locks that person out at once.
   of it is plain links and GET forms, so a view can be bookmarked or shared, and choosing one thing
   keeps the others. Long lists open with twenty rows and a "Show more" that adds twenty in place
   (`show-more.tsx`).
+- **A save cannot crash, and cannot be too big.** Files never travel with a form. A photo or video is
+  uploaded on its own the moment it is chosen (`/admin/upload`, `src/lib/admin/upload-client.ts`):
+  a photo too big for one request is made lighter in the browser first (JPG, or PNG/WebP when it has
+  see-through parts), and what still does not fit, a video mostly, goes up in pieces and is joined on
+  the server. The form only carries the id it got back. Forms that save are `SafeForm`s
+  (`src/components/admin/safe-form.tsx`): they send the same fields to the same server action, wait
+  for uploads still on their way, and stay on screen whatever comes back, with a sentence at the top
+  of the screen and everything typed still in place. `src/app/admin/error.tsx` is the last resort.
+  A product's new photos can be used by its colours at once, and added from inside a colour.
 - **Media** lists every photo and video with a preview, its size and where it is used. Files can be
   uploaded there or straight from the field that needs them, and deleted only once nothing
   references them. `src/lib/admin/media.ts` turns form fields into Sanity asset references.

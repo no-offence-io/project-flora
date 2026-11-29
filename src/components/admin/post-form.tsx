@@ -2,6 +2,7 @@ import { deletePost, savePost } from "@/app/admin/(app)/journal/actions";
 import { ImageField } from "@/components/admin/media-field";
 import { Bilingual, Button, Card, Checkbox, Input, Labelled, Muted } from "@/components/admin/ui";
 import { getBlocksText, getText, type LocalizedBlocks, type LocalizedString } from "@/lib/admin/localized";
+import SafeForm from "@/components/admin/safe-form";
 
 export type PostDoc = { _id: string; title?: LocalizedString; slug?: { current?: string }; date?: string; intro?: LocalizedString; body?: LocalizedBlocks; image?: { _ref: string; url: string } | null; published?: boolean };
 
@@ -10,7 +11,7 @@ export const POST_PROJECTION = `{ ..., "image": select(defined(image.asset) => {
 export default function PostForm({ post }: { post: PostDoc | null }) {
   const p = post;
   return (
-    <form action={savePost} className="flex max-w-[860px] flex-col gap-[42px]">
+    <SafeForm action={savePost} also={{ delete: deletePost }} className="flex max-w-[860px] flex-col gap-[42px]">
       {p && <input type="hidden" name="id" value={p._id} />}
       <Card>
         <div className="flex flex-col gap-[24px]">
@@ -33,11 +34,11 @@ export default function PostForm({ post }: { post: PostDoc | null }) {
       <div className="flex flex-col gap-[12px] md:max-w-[320px]">
         <Button>{p ? "Save" : "Create post"}</Button>
         {p && (
-          <button type="submit" formAction={deletePost} className="font-gotham text-paragraph text-black/50 underline hover:text-black transition-colors">
+          <button type="submit" name="_do" value="delete" data-confirm="Delete this post? It cannot be brought back." formNoValidate className="font-gotham text-paragraph text-black/50 underline hover:text-black transition-colors">
             Delete this post
           </button>
         )}
       </div>
-    </form>
+    </SafeForm>
   );
 }

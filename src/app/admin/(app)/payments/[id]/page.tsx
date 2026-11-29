@@ -5,6 +5,7 @@ import { adminClient, kr } from "@/lib/admin/sanity";
 import { getStripe } from "@/lib/stripe";
 import { requireAdmin } from "@/lib/admin/session";
 import { orderDocId } from "@/lib/doc-ids";
+import SafeForm from "@/components/admin/safe-form";
 
 export default async function PaymentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ refunded?: string; error?: string }> }) {
   await requireAdmin();
@@ -66,12 +67,12 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
           ) : pi.status !== "succeeded" ? (
             <Muted>Only a successful payment can be refunded.</Muted>
           ) : (
-            <form action={refundPayment} className="flex flex-col gap-[24px]">
+            <SafeForm action={refundPayment} className="flex flex-col gap-[24px]">
               <input type="hidden" name="id" value={pi.id} />
               <Muted>Refunds the full {kr(pi.amount)} to the card or account it was paid from. Partial refunds are done in Stripe.</Muted>
               <Checkbox name="sure" label={`Yes, refund ${kr(pi.amount)}`} />
               <Button>Refund</Button>
-            </form>
+            </SafeForm>
           )}
         </Card>
       </div>

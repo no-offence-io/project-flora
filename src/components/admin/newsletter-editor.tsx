@@ -4,7 +4,8 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { deleteNewsletter, duplicateNewsletter, listImages, previewNewsletter, saveNewsletter, sendNewsletterAll, sendNewsletterTest, uploadPickerImage } from "@/app/admin/(app)/newsletters/actions";
+import { deleteNewsletter, duplicateNewsletter, listImages, previewNewsletter, saveNewsletter, sendNewsletterAll, sendNewsletterTest } from "@/app/admin/(app)/newsletters/actions";
+import { uploadFile } from "@/lib/admin/upload-client";
 import { FIELD } from "@/components/admin/ui";
 import { BLOCK_LABELS, newBlock, type Block, type BlockKind, type L } from "@/lib/newsletter-blocks";
 
@@ -465,11 +466,11 @@ function Photo({ label, src, onChange, pick, disabled }: { label: string; src: s
     if (!file || disabled) return;
     setUploading(true);
     setError(null);
-    const fd = new FormData();
-    fd.set("file", file);
-    const r = await uploadPickerImage(fd);
-    if (r.ok) onChange(r.url);
-    else setError(r.error);
+    try {
+      onChange((await uploadFile(file)).url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The upload did not go through.");
+    }
     setUploading(false);
   };
   return (
@@ -581,11 +582,12 @@ function ImagePicker({ onPick, onClose }: { onPick: (url: string) => void; onClo
     listImages().then(setImages).catch(() => setImages([]));
   }, []);
   const upload = async (file: File) => {
-    const fd = new FormData();
-    fd.set("file", file);
-    const r = await uploadPickerImage(fd);
-    if (r.ok) onPick(r.url);
-    else setError(r.error);
+    // On its own, shrunk first if need be (lib/admin/upload-client.ts): a photo can't be too big to send.
+    try {
+      onPick((await uploadFile(file)).url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The upload did not go through.");
+    }
   };
   // Portalled to <body>: inside the admin wrapper, night mode's filter would pin "fixed" to the wrapper instead of the screen.
   return createPortal(

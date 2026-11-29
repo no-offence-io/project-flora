@@ -4,6 +4,7 @@ import { Bilingual, Button, Card, Checkbox, Heading, Input, Labelled, Muted, Sel
 import { getText, type LocalizedString } from "@/lib/admin/localized";
 import { adminClient } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
+import SafeForm from "@/components/admin/safe-form";
 
 type Pic = { _ref: string; url: string } | null;
 type Vid = { _ref: string; url: string; filename?: string } | null;
@@ -34,7 +35,7 @@ export default async function FrontPageEditor({ searchParams }: { searchParams: 
         <Heading>Front page</Heading>
         {saved && <Muted>Saved.</Muted>}
       </div>
-      <form action={saveFrontPage} className="flex max-w-[860px] flex-col gap-[42px]">
+      <SafeForm action={saveFrontPage} className="flex max-w-[860px] flex-col gap-[42px]">
         <Card>
           <Subheading>Top video</Subheading>
           <div className="h-px w-full bg-black/25" />
@@ -78,7 +79,7 @@ export default async function FrontPageEditor({ searchParams }: { searchParams: 
           ))}
         </Card>
         <Button className="md:max-w-[320px]">Save</Button>
-      </form>
+      </SafeForm>
     </>
   );
 }

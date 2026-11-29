@@ -1,8 +1,9 @@
 import Image from "next/image";
-import { deleteMedia, uploadMedia } from "../actions";
+import { deleteMedia } from "../actions";
 import { Button, Card, Heading, Labelled, Muted, Subheading } from "@/components/admin/ui";
 import { formatBytes, listMedia } from "@/lib/admin/media";
 import { requireAdmin } from "@/lib/admin/session";
+import MediaUploader from "@/components/admin/media-uploader";
 
 /**
  * Everything ever uploaded: photos and videos, newest first, with where they're used. Upload here
@@ -33,12 +34,7 @@ export default async function MediaPage({ searchParams }: { searchParams: Promis
       <Card className="md:max-w-[640px]">
         <Subheading>Upload</Subheading>
         <div className="h-px w-full bg-black/25" />
-        <form action={uploadMedia} className="flex flex-col gap-[24px]">
-          <Labelled label="Photos or videos" hint="JPG, PNG or WebP up to 15 MB; MP4 or WebM up to 60 MB. Several at once is fine.">
-            <input type="file" name="files" accept="image/*,video/mp4,video/webm" multiple required className="font-gotham text-paragraph file:mr-[12px] file:border file:border-black/20 file:bg-transparent file:px-[12px] file:py-[8px] file:font-gotham file:text-paragraph file:text-black" />
-          </Labelled>
-          <Button className="md:max-w-[320px]">Upload</Button>
-        </form>
+        <MediaUploader />
       </Card>
 
       <section className="flex flex-col gap-[12px]">

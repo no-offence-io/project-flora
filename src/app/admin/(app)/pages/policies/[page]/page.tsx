@@ -4,6 +4,7 @@ import { Bilingual, Button, Card, Heading, Muted, TextLink } from "@/components/
 import { getBlocksText, getText, type LocalizedBlocks, type LocalizedString } from "@/lib/admin/localized";
 import { adminClient } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
+import SafeForm from "@/components/admin/safe-form";
 
 const TITLES: Record<string, string> = { terms: "Terms", "refunds-and-exchange": "Refunds & exchange", privacy: "Privacy", shipping: "Shipping" };
 /** What Norwegian consumer law (angrerettloven, forbrukerkjøpsloven, ehandelsloven) and GDPR expect each page to cover. */
@@ -28,7 +29,7 @@ export default async function PolicyEditor({ params, searchParams }: { params: P
         <Heading>{TITLES[page]}</Heading>
         {saved && <Muted>Saved.</Muted>}
       </div>
-      <form action={savePolicy} className="flex max-w-[860px] flex-col gap-[42px]">
+      <SafeForm action={savePolicy} className="flex max-w-[860px] flex-col gap-[42px]">
         <input type="hidden" name="page" value={page} />
         <Card>
           <div className="flex flex-col gap-[24px]">
@@ -47,7 +48,7 @@ export default async function PolicyEditor({ params, searchParams }: { params: P
           </ul>
         </Card>
         <Button className="md:max-w-[320px]">Save</Button>
-      </form>
+      </SafeForm>
     </>
   );
 }

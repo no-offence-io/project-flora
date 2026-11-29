@@ -10,6 +10,7 @@ import { emailConfigured } from "@/lib/notify";
 import { adminClient, oreToKroner } from "@/lib/admin/sanity";
 import { isComingSoon } from "@/lib/gate";
 import { requireAdmin } from "@/lib/admin/session";
+import SafeForm from "@/components/admin/safe-form";
 
 type Settings = {
   comingSoon?: boolean;
@@ -45,7 +46,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </p>
         )}
       </div>
-      <form action={saveSettings} className="flex max-w-[860px] flex-col gap-[42px]">
+      <SafeForm action={saveSettings} className="flex max-w-[860px] flex-col gap-[42px]">
         <Card>
           <Subheading>Shop status</Subheading>
           <div className="h-px w-full bg-black/25" />
@@ -223,7 +224,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <Bilingual name="sizeGuide" label="Size guide, shown under the measurements on the product page" en={getText(s.sizeGuide, "en")} no={getText(s.sizeGuide, "no")} multiline rows={5} />
         </Card>
         <Button className="md:max-w-[320px]">Save</Button>
-      </form>
+      </SafeForm>
     </>
   );
 }

@@ -5,6 +5,7 @@ import { adminClient } from "@/lib/admin/sanity";
 import { squarePng } from "@/lib/brand";
 import { FAVICON_LABEL, FAVICON_STYLES, faviconSvg, parseFaviconStyle } from "@/lib/favicon";
 import { requireAdmin } from "@/lib/admin/session";
+import SafeForm from "@/components/admin/safe-form";
 
 type Pic = { _ref: string; url: string } | null;
 type IconSettings = { favicon?: string; tabIcon?: Pic; homeIcon?: Pic; androidIcon?: Pic };
@@ -190,7 +191,7 @@ export default async function IconPage({ searchParams }: { searchParams: Promise
         </div>
       </Card>
 
-      <form action={saveIcon} className="flex max-w-[860px] flex-col gap-[42px]">
+      <SafeForm action={saveIcon} className="flex max-w-[860px] flex-col gap-[42px]">
         <Card>
           <Subheading>The built-in mark</Subheading>
           <div className="h-px w-full bg-black/25" />
@@ -218,7 +219,7 @@ export default async function IconPage({ searchParams }: { searchParams: Promise
         </Card>
 
         <Button className="md:max-w-[320px]">Save</Button>
-      </form>
+      </SafeForm>
 
       <Card>
         <Subheading>Why a change takes a while to show</Subheading>

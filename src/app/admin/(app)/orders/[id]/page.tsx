@@ -7,6 +7,7 @@ import { adminClient, kr } from "@/lib/admin/sanity";
 import { emailConfigured } from "@/lib/notify";
 import { COUNTS_AS_SALE, ORDER_STATUSES, paidWith, STATUS_LABEL } from "@/lib/order-status";
 import { requireAdmin } from "@/lib/admin/session";
+import SafeForm from "@/components/admin/safe-form";
 
 type Order = {
   _id: string;
@@ -131,13 +132,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               </Muted>
             )}
             {o.vippsReference && o.status !== "refunded" && (
-              <form action={refundVippsOrder} className="flex flex-wrap items-center gap-[12px]">
+              <SafeForm action={refundVippsOrder} className="flex flex-wrap items-center gap-[12px]">
                 <input type="hidden" name="id" value={o._id} />
                 <label className="flex items-center gap-[8px] text-[11px] text-black/50">
                   <input type="checkbox" name="sure" className="accent-black" /> I&apos;m sure — refund {kr(o.totalOre)} to the customer through Vipps
                 </label>
                 <Button type="submit">Refund in Vipps</Button>
-              </form>
+              </SafeForm>
             )}
             {o.vippsReference && <Muted>Vipps reference: {o.vippsReference}</Muted>}
           </Card>
@@ -162,10 +163,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <li className="flex flex-wrap items-center gap-[8px]">
                 <span>Confirmation email: {o.confirmationSentAt ? `sent ${when(o.confirmationSentAt)}` : "not sent"}</span>
                 {!o.manual && o.customer?.email && mailReady && (
-                  <form action={resendConfirmation}>
+                  <SafeForm action={resendConfirmation}>
                     <input type="hidden" name="id" value={o._id} />
                     <button className="border-[0.5px] border-black px-[8px] py-[2px] text-[11px] text-black hover:bg-black hover:text-white transition-colors">{o.confirmationSentAt ? "Send again" : "Send now"}</button>
-                  </form>
+                  </SafeForm>
                 )}
               </li>
               <li>Shipping email: {o.shippingEmailSentAt ? `sent ${when(o.shippingEmailSentAt)}` : "not sent"}</li>
@@ -207,7 +208,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <Card className="scroll-mt-[24px]" id="send">
             <Subheading>Send</Subheading>
             <div className="h-px w-full bg-black/25" />
-            <form action={sendShippingEmail} className="flex flex-col gap-[24px]">
+            <SafeForm action={sendShippingEmail} className="flex flex-col gap-[24px]">
               <input type="hidden" name="id" value={o._id} />
               <Labelled label="Tracking number" hint="Paste the number from Posten/Bring. Pressing Send marks the order as shipped and emails the customer, with a tracking link.">
                 <Input name="trackingNumber" defaultValue={o.trackingNumber ?? ""} />
@@ -219,13 +220,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   Email isn&apos;t connected yet, so this button can&apos;t send. <TextLink href="/admin/setup">Set it up</TextLink> — one key.
                 </Muted>
               )}
-            </form>
+            </SafeForm>
           </Card>
 
           <Card>
             <Subheading>Fulfilment</Subheading>
             <div className="h-px w-full bg-black/25" />
-            <form action={saveOrder} className="flex flex-col gap-[24px]">
+            <SafeForm action={saveOrder} className="flex flex-col gap-[24px]">
               <input type="hidden" name="id" value={o._id} />
               <input type="hidden" name="trackingNumber" value={o.trackingNumber ?? ""} />
               <Labelled label="Status">
@@ -239,7 +240,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <Textarea name="internalNote" defaultValue={o.internalNote ?? ""} rows={3} />
               </Labelled>
               <Button>Save</Button>
-            </form>
+            </SafeForm>
           </Card>
         </div>
       </div>

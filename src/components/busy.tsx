@@ -1,7 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+
+/** True while a form that saves by itself (the dashboard's SafeForm) is at work; such a form has no status of React's own. */
+export const FormWorking = createContext(false);
 
 /**
  * What a button shows while it works. The label, spinner and tick share one grid cell, so the
@@ -25,5 +28,6 @@ export function Busy({ state = "idle", children, done }: { state?: "idle" | "pen
 /** For a submit button inside a form: spins for as long as the form's action runs. */
 export function FormBusy({ children }: { children: ReactNode }) {
   const { pending } = useFormStatus();
-  return <Busy state={pending ? "pending" : "idle"}>{children}</Busy>;
+  const working = useContext(FormWorking);
+  return <Busy state={pending || working ? "pending" : "idle"}>{children}</Busy>;
 }

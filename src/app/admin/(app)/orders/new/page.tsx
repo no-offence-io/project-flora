@@ -3,6 +3,7 @@ import { Button, Card, Checkbox, Heading, Input, Labelled, Muted, Select, Subhea
 import { adminClient, kr } from "@/lib/admin/sanity";
 import { ORDER_STATUSES, STATUS_LABEL } from "@/lib/order-status";
 import { requireAdmin } from "@/lib/admin/session";
+import SafeForm from "@/components/admin/safe-form";
 
 type Product = { _id: string; name?: string; priceOre?: number; sizes?: string[] };
 
@@ -30,7 +31,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
         )}
       </div>
 
-      <form action={createManualOrder} className="flex max-w-[860px] flex-col gap-[42px]">
+      <SafeForm action={createManualOrder} className="flex max-w-[860px] flex-col gap-[42px]">
         <Card>
           <Subheading>What kind</Subheading>
           <div className="h-px w-full bg-black/25" />
@@ -119,7 +120,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
           </Labelled>
         </Card>
         <Button className="md:max-w-[320px]">Add order</Button>
-      </form>
+      </SafeForm>
     </>
   );
 }

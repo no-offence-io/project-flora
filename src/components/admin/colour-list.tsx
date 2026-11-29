@@ -1,15 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { LocalizedString } from "@/lib/admin/localized";
+import { UploadNotes, useProductPhotos } from "@/components/admin/product-photos";
 
 /*
  * The product's colours, made for someone who has never heard of a hex code. Each colour is:
  *
- *   1. its photos: tap as many of the product's own photos as show this colour (no second upload);
+ *   1. its photos: tap as many of the product's own photos as show this colour, or add a new one
+ *      right there (it joins the product's photos and is picked for this colour in one go);
  *      the first one tapped is the main one, shown when the swatch is hovered in the shop;
  *   2. a swatch: worked out from the main photo by itself, changeable with the system colour picker;
- *   3. a name: suggested from the swatch ("Blue" / "Blå"), changeable.
+ *   3. a name: suggested from the swatch ("Blue" / "Blå"), changeable. It works the other way too:
+ *      a colour named with an everyday word ("Black") before it has a swatch gets that word's swatch.
  *
  * It posts the same numbered fields the save action has always read (colorKey_i, colorName_i.en,
  * colorHex_i …), plus colorPhotos_i: the keys of the product photos picked, main first. The action
@@ -39,6 +42,8 @@ type Row = {
   own: SavedColour["image"];
   /** Whether the name was typed by hand; a suggested name is replaced when the swatch changes. */
   named: boolean;
+  /** The swatch came from the name typed, not from a photo or the picker; a better name may still change it. */
+  hexFromName?: boolean;
 };
 
 const text = (arr: LocalizedString | undefined, lang: string) => arr?.find((v) => v._key === lang)?.value ?? "";
@@ -148,10 +153,22 @@ async function colourOf(url: string): Promise<string | null> {
   return `#${hex(top.r)}${hex(top.g)}${hex(top.b)}`;
 }
 
+/** The swatch for a colour that was named with one of the everyday words, in either language. */
+function swatchForName(name: string): string | null {
+  const wanted = name.trim().toLowerCase();
+  const known = wanted ? NAMES.find(([en, no]) => en.toLowerCase() === wanted || no.toLowerCase() === wanted) : undefined;
+  return known ? `#${known[2].map((v) => v.toString(16).padStart(2, "0")).join("")}` : null;
+}
+
 let counter = 0;
 const newId = () => `row-${Date.now().toString(36)}-${counter++}`;
 
-export default function ColourList({ photos, saved }: { photos: ColourPhoto[]; saved: SavedColour[] }) {
+export default function ColourList({ photos: savedPhotos, saved }: { photos: ColourPhoto[]; saved: SavedColour[] }) {
+  // The product's photos as the editor has them now: the saved ones and any added since (product-photos.tsx).
+  const shared = useProductPhotos();
+  const photos: ColourPhoto[] = shared?.photos ?? savedPhotos;
+  const picker = useRef<HTMLInputElement>(null);
+  const pickingFor = useRef<string | null>(null);
   const [rows, setRows] = useState<Row[]>(() =>
     saved.map((c) => {
       const known = (c.photoKeys ?? []).filter((k) => photos.some((p) => p.key === k));
@@ -162,6 +179,9 @@ export default function ColourList({ photos, saved }: { photos: ColourPhoto[]; s
     }),
   );
   const [busy, setBusy] = useState<string | null>(null);
+  /** The colours as they are right now, for code that runs after an upload has finished. */
+  const current = useRef(rows);
+  current.current = rows;
 
   const update = (id: string, patch: Partial<Row>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const setSwatch = (id: string, hex: string) =>
@@ -170,7 +190,7 @@ export default function ColourList({ photos, saved }: { photos: ColourPhoto[]; s
         if (r.id !== id) return r;
         // Fill in the name from the swatch until someone types their own.
         const suggested = !r.named || (!r.en && !r.no) ? nameFor(hex) : null;
-        return { ...r, hex, ...(suggested ? { en: suggested.en, no: suggested.no, named: false } : {}) };
+        return { ...r, hex, hexFromName: false, ...(suggested ? { en: suggested.en, no: suggested.no, named: false } : {}) };
       }),
     );
 
@@ -180,12 +200,35 @@ export default function ColourList({ photos, saved }: { photos: ColourPhoto[]; s
     const photos = on ? row.photos.filter((k) => k !== photo.key) : [...row.photos, photo.key];
     update(row.id, { photos, own: photos.length ? null : row.own });
     const newMain = photos[0] && photos[0] !== row.photos[0] ? photosByKey.get(photos[0]) : undefined;
-    if (newMain && (!row.hex || !row.named || row.photos.length === 0)) {
+    if (newMain && (!row.hex || !row.named || row.hexFromName || row.photos.length === 0)) {
       setBusy(row.id);
       const hex = await colourOf(newMain.url);
       setBusy(null);
       if (hex) setSwatch(row.id, hex);
     }
+  };
+  /** A photo that has just been added goes straight onto the colour it was added for. */
+  const attach = async (rowId: string, photo: ColourPhoto) => {
+    // Decided from the colour as it stands now, not inside the state update, which React may run later.
+    const row = current.current.find((r) => r.id === rowId);
+    if (!row || row.photos.includes(photo.key)) return;
+    const becameMain = row.photos.length === 0;
+    const needsSwatch = becameMain && (!row.hex || !row.named || Boolean(row.hexFromName));
+    setRows((all) => all.map((r) => (r.id !== rowId || r.photos.includes(photo.key) ? r : { ...r, photos: [...r.photos, photo.key], own: null })));
+    if (!needsSwatch) return;
+    setBusy(rowId);
+    const hex = await colourOf(photo.url);
+    setBusy(null);
+    if (hex) setSwatch(rowId, hex);
+  };
+  const addPhotosTo = (rowId: string) => {
+    pickingFor.current = rowId;
+    picker.current?.click();
+  };
+  /** Typing an everyday colour word gives the dot its colour, as long as nothing else has set it. */
+  const rename = (row: Row, lang: "en" | "no", value: string) => {
+    const guess = !row.hex || row.hexFromName ? swatchForName(value) : null;
+    update(row.id, { [lang]: value, named: true, ...(guess ? { hex: guess, hexFromName: true } : {}) });
   };
   const makeMain = (row: Row, key: string) => update(row.id, { photos: [key, ...row.photos.filter((k) => k !== key)] });
   const photosByKey = new Map(photos.map((p) => [p.key, p]));
@@ -198,6 +241,22 @@ export default function ColourList({ photos, saved }: { photos: ColourPhoto[]; s
   return (
     <div className="flex flex-col gap-[24px] font-gotham text-paragraph text-black">
       <input type="hidden" name="colorCount" value={rows.length} />
+      {shared && (
+        <input
+          ref={picker}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          tabIndex={-1}
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            const rowId = pickingFor.current;
+            e.target.value = "";
+            if (files.length && rowId) void shared.add(files, (photo) => void attach(rowId, photo));
+          }}
+        />
+      )}
 
       {rows.length === 0 && <p className="m-0 text-[11px] leading-normal text-black/50">No colours. That is fine for a piece that comes in one colour.</p>}
 
@@ -220,9 +279,9 @@ export default function ColourList({ photos, saved }: { photos: ColourPhoto[]; s
           {/* 1. Photos */}
           <div className="flex flex-col gap-[8px]">
             <span className={label}>
-              1. Which photos show this colour? <span className="text-black/50">Tap all that do. The first one is the main photo.</span>
+              1. Which photos show this colour? <span className="text-black/50">{shared ? "Tap all that do, or add a new one here. The first one is the main photo." : "Tap all that do. The first one is the main photo."}</span>
             </span>
-            {photos.length === 0 ? (
+            {photos.length === 0 && !shared ? (
               <span className="text-[11px] leading-normal text-black/50">Add photos above and save first; then pick them here.</span>
             ) : (
               <div className="grid grid-cols-4 gap-[8px] md:grid-cols-6">
@@ -250,8 +309,20 @@ export default function ColourList({ photos, saved }: { photos: ColourPhoto[]; s
                     </div>
                   );
                 })}
+                {shared && (
+                  <button
+                    type="button"
+                    onClick={() => addPhotosTo(row.id)}
+                    aria-label={`Add a new photo for ${row.en || "this colour"}`}
+                    className="flex aspect-[4/5] flex-col items-center justify-center gap-[4px] border border-dashed border-black/40 text-[11px] leading-normal text-black transition-colors hover:border-black"
+                  >
+                    <span aria-hidden className="text-[20px] leading-none">+</span>
+                    New photo
+                  </button>
+                )}
               </div>
             )}
+            {shared && pickingFor.current === row.id && <UploadNotes />}
             {row.own && row.photos.length === 0 && (
               <div className="flex items-center gap-[10px] text-[11px] leading-normal text-black/50">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a small Sanity thumbnail */}
@@ -275,11 +346,11 @@ export default function ColourList({ photos, saved }: { photos: ColourPhoto[]; s
                 <input type="color" value={isHex(row.hex) ? fullHex(row.hex) : "#000000"} onChange={(e) => setSwatch(row.id, e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label="Choose the colour" />
               </label>
               <span className="flex min-w-0 flex-col gap-[2px] text-[11px] leading-normal text-black/50">
-                {busy === row.id ? "Reading the colour from the photo…" : row.hex ? "Taken from the main photo. Tap the dot to change it." : "Pick a photo and it fills in by itself, or tap the dot."}
+                {busy === row.id ? "Reading the colour from the photo…" : row.hexFromName ? "Taken from the name. Pick a photo or tap the dot to change it." : row.hex ? "Taken from the main photo. Tap the dot to change it." : "Pick a photo and it fills in by itself, or tap the dot."}
                 <input
                   name={`colorHex_${i}`}
                   value={row.hex}
-                  onChange={(e) => update(row.id, { hex: e.target.value.trim() })}
+                  onChange={(e) => update(row.id, { hex: e.target.value.trim(), hexFromName: false })}
                   required
                   pattern="#([0-9a-fA-F]{3}){1,2}"
                   placeholder="#rrggbb"
@@ -297,11 +368,11 @@ export default function ColourList({ photos, saved }: { photos: ColourPhoto[]; s
             <div className="flex flex-col gap-[12px] md:flex-row md:gap-[24px]">
               <label className="flex min-w-0 flex-1 flex-col gap-[6px] text-[11px] leading-normal text-black">
                 English
-                <input name={`colorName_${i}.en`} value={row.en} onChange={(e) => update(row.id, { en: e.target.value, named: true })} required placeholder="e.g. Taupe" className={field} />
+                <input name={`colorName_${i}.en`} value={row.en} onChange={(e) => rename(row, "en", e.target.value)} required placeholder="e.g. Taupe" className={field} />
               </label>
               <label className="flex min-w-0 flex-1 flex-col gap-[6px] text-[11px] leading-normal text-black">
                 Norsk
-                <input name={`colorName_${i}.no`} value={row.no} onChange={(e) => update(row.id, { no: e.target.value, named: true })} placeholder="Leave empty to show English" className={field} />
+                <input name={`colorName_${i}.no`} value={row.no} onChange={(e) => rename(row, "no", e.target.value)} placeholder="Leave empty to show English" className={field} />
               </label>
             </div>
           </div>
