@@ -8,6 +8,7 @@ import { readLocalizedBlocks, readLocalizedString } from "@/lib/admin/localized"
 import { adminClient, kronerToOre } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
 import { type ImageValue, readFit, readImageField, readVideoField, uploadImage, uploadVideo } from "@/lib/admin/media";
+import { parseCategories } from "@/lib/categories";
 import { FONT_CHOICES } from "@/lib/brand-shared";
 import { ORDER_STATUSES } from "@/lib/order-status";
 import { EMAIL_SETTINGS_ID, siteDomain } from "@/lib/email-settings";
@@ -84,7 +85,6 @@ export async function sendShippingEmail(formData: FormData) {
   redirect(`/admin/orders/${id}?sent=1`);
 }
 
-const CATEGORIES = ["Tops", "Skirts", "Pants", "Sets", "Accessories"] as const;
 
 /**
  * Something about the product as typed that can't be saved, said in words for the editor to show.
@@ -131,7 +131,9 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
 
   if (!name.some((v) => v._key === "en")) fail("An English name is needed.");
   if (!slug) fail("A web address is needed.");
-  if (!CATEGORIES.includes(category as (typeof CATEGORIES)[number])) fail("Choose a category.");
+  // One of the shop's categories as they are now (Dashboard → Categories).
+  const categories = parseCategories(await client.fetch<unknown>(`*[_id == "siteSettings"][0].categories`));
+  if (!categories.some((c) => c.id === category)) fail("Choose a category.");
   if (priceOre === undefined || priceOre < 0) fail("A price is needed, in kroner, e.g. 890.");
   if (!Number.isInteger(stock) || stock < 0) fail("Stock must be a whole number, 0 or more.");
   if (tailoredExtraOre < 0) fail("The extra for Tailored can't be negative.");

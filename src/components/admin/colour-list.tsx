@@ -44,6 +44,8 @@ type Row = {
   named: boolean;
   /** The swatch came from the name typed, not from a photo or the picker; a better name may still change it. */
   hexFromName?: boolean;
+  /** Unfolded. A product with five colours is five lines until one is opened. */
+  open?: boolean;
 };
 
 const text = (arr: LocalizedString | undefined, lang: string) => arr?.find((v) => v._key === lang)?.value ?? "";
@@ -232,7 +234,7 @@ export default function ColourList({ photos: savedPhotos, saved }: { photos: Col
   };
   const makeMain = (row: Row, key: string) => update(row.id, { photos: [key, ...row.photos.filter((k) => k !== key)] });
   const photosByKey = new Map(photos.map((p) => [p.key, p]));
-  const add = () => setRows((all) => [...all, { id: newId(), key: "", en: "", no: "", hex: "", photos: [], own: null, named: false }]);
+  const add = () => setRows((all) => [...all, { id: newId(), key: "", en: "", no: "", hex: "", photos: [], own: null, named: false, open: true }]);
   const remove = (id: string) => setRows((all) => all.filter((r) => r.id !== id));
 
   const label = "text-[11px] leading-normal text-black";
@@ -261,20 +263,36 @@ export default function ColourList({ photos: savedPhotos, saved }: { photos: Col
       {rows.length === 0 && <p className="m-0 text-[11px] leading-normal text-black/50">No colours. That is fine for a piece that comes in one colour.</p>}
 
       {rows.map((row, i) => (
-        <div key={row.id} className="flex flex-col gap-[18px] border-[0.5px] border-black/25 p-[12px] md:p-[18px]">
+        // A colour the browser refuses to send (a missing name, say) is opened, so what is wrong can be seen.
+        <div key={row.id} onInvalidCapture={() => !row.open && update(row.id, { open: true })} className="flex flex-col gap-[18px] border-[0.5px] border-black/25 p-[12px] md:p-[18px]">
           <input type="hidden" name={`colorKey_${i}`} value={row.key} />
           <input type="hidden" name={`colorPhotos_${i}`} value={row.photos.join(",")} />
           {row.own && <input type="hidden" name={`colorImage_${i}.existing`} value={row.own._ref} />}
 
           <div className="flex items-center justify-between gap-[12px]">
-            <span className="flex items-center gap-[10px]">
-              <span aria-hidden className="inline-block h-[20px] w-[20px] rounded-full border border-black/20" style={{ backgroundColor: isHex(row.hex) ? row.hex : "transparent" }} />
-              <span>{row.en || `Colour ${i + 1}`}</span>
-            </span>
-            <button type="button" onClick={() => remove(row.id)} className="text-[11px] leading-normal text-black/50 underline hover:text-black">
-              Remove colour
+            <button type="button" onClick={() => update(row.id, { open: !row.open })} aria-expanded={Boolean(row.open)} className="flex min-w-0 flex-1 items-center gap-[10px] text-left">
+              <span aria-hidden className="inline-block h-[20px] w-[20px] shrink-0 rounded-full border border-black/20" style={{ backgroundColor: isHex(row.hex) ? row.hex : "transparent" }} />
+              <span className="truncate">{row.en || `Colour ${i + 1}`}</span>
+              {!row.open && (
+                <span className="flex min-w-0 items-center gap-[4px]">
+                  {row.photos.slice(0, 4).map((k) => {
+                    const p = photosByKey.get(k);
+                    // eslint-disable-next-line @next/next/no-img-element -- tiny Sanity thumbnails, sized by the CDN
+                    return p ? <img key={k} src={`${p.url}?w=80&q=60&auto=format`} alt="" className="h-[34px] w-[27px] shrink-0 bg-[#f7f7f7] object-contain" /> : null;
+                  })}
+                  <span className="shrink-0 text-[11px] leading-normal text-black/50">{row.photos.length === 0 ? (row.own ? "1 photo" : "no photos yet") : `${row.photos.length} photo${row.photos.length === 1 ? "" : "s"}`}</span>
+                </span>
+              )}
+              <span aria-hidden className="ml-auto shrink-0 pl-[8px] text-[11px] leading-normal text-black/50 underline">
+                {row.open ? "Close" : "Edit"}
+              </span>
+            </button>
+            <button type="button" onClick={() => remove(row.id)} className="shrink-0 text-[11px] leading-normal text-black/50 underline hover:text-black">
+              Remove
             </button>
           </div>
+
+          <div className={row.open ? "flex flex-col gap-[18px]" : "hidden"}>
 
           {/* 1. Photos */}
           <div className="flex flex-col gap-[8px]">
@@ -375,6 +393,7 @@ export default function ColourList({ photos: savedPhotos, saved }: { photos: Col
                 <input name={`colorName_${i}.no`} value={row.no} onChange={(e) => rename(row, "no", e.target.value)} placeholder="Leave empty to show English" className={field} />
               </label>
             </div>
+          </div>
           </div>
         </div>
       ))}

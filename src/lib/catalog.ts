@@ -7,7 +7,8 @@ import { sanityFetch } from "@/sanity/lib/live";
 import type { DropdownListItem } from "@/components/dropdown-list";
 import type { ScrollyValue } from "@/components/values-scrolly";
 import type { ProductSize, Sizing } from "./catalog-types";
-import { CATEGORIES, type Category, type Product, toImage, type SiteImage } from "./catalog-types";
+import { type Product, toImage, type SiteImage } from "./catalog-types";
+import { parseCategories, type Category } from "./categories";
 import { getLanguage, type Lang } from "./language";
 import { DEFAULT_RULES, type ShippingRules } from "./pricing";
 
@@ -52,7 +53,7 @@ function toProduct(raw: RawProduct): Product {
   const fallback = images[0] ?? { src: "", alt: "" };
   return {
     slug: raw.slug,
-    category: (CATEGORIES.includes(raw.category as Category) ? raw.category : CATEGORIES[0]) as Category,
+    category: raw.category ?? "",
     name: raw.name ?? "",
     priceOre: raw.priceOre ?? 0,
     compareAtPriceOre: raw.compareAtPriceOre ?? undefined,
@@ -231,6 +232,12 @@ export async function getPolicy(page: string): Promise<PolicyContent | null> {
     return m ? { title: m[1], content: m[2] } : { title: `${i + 1}`, content: p };
   });
   return { title: d.title ?? "", intro: d.intro ?? "", items };
+}
+
+/** The shop's categories, in the owner's order (Dashboard → Categories). */
+export async function getCategories(): Promise<Category[]> {
+  const { data } = await sanityFetch({ query: `*[_id == "siteSettings"][0].categories`, stega: false, tags: [CONTENT_TAG] });
+  return parseCategories(data);
 }
 
 const SETTINGS_QUERY = defineQuery(`*[_id == "siteSettings"][0]{ siteName, "announcement": ${L("announcement")}, "signUpTitle": ${L("signUpTitle")}, "signUpText": ${L("signUpText")}, "signUpButton": ${L("signUpButton")}, "footerText": ${L("footerText")}, instagram, contactEmail, "signUpImage": signUpImage.asset->url, "footerImage": footerImage.asset->url, "signUpImageFit": signUpImage{ scale, x, y }, "footerImageFit": footerImage{ scale, x, y } }`);

@@ -96,6 +96,13 @@ address locks that person out at once.
 - **Media** lists every photo and video with a preview, its size and where it is used. Files can be
   uploaded there or straight from the field that needs them, and deleted only once nothing
   references them. `src/lib/admin/media.ts` turns form fields into Sanity asset references.
+- **Categories are the owner's.** They are kept on the settings document (`src/lib/categories.ts`):
+  each has an id that never changes and a name in each language, and a product stores the id, so a
+  rename reaches every product at once. The Categories page adds, renames, reorders and removes them
+  (one with products in it cannot be removed); the product editor can add one on the spot. The shop
+  lists them in that order and leaves out any that has no products.
+- **The product editor stays short.** Photos are a gallery of small tiles (tap one for its Edit view,
+  arrows to reorder, the first is the thumbnail), and each colour folds to one line until opened.
 - **Products** can be sized three ways (`sizing` on the product): by the customer's measurements in
   centimetres, by a fixed list of sizes with stock per size, or not at all. Colours are sets of the
   product's own photos.

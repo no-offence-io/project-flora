@@ -47,6 +47,7 @@ export default function MediaEditor({
   crop = true,
   alt: withAlt = true,
   accept,
+  compact = false,
 }: {
   name: string;
   label: string;
@@ -66,6 +67,8 @@ export default function MediaEditor({
   /** False for fields without a name/alt text of their own. */
   alt?: boolean;
   accept?: string;
+  /** Draw only the picture, as a small tile (a product's gallery); the Edit view is the same. */
+  compact?: boolean;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -141,6 +144,76 @@ export default function MediaEditor({
   const summary = removed ? "Will be removed when you save." : fileName ? `New file: ${fileName}` : ref && ref !== current?._ref ? "Chosen from the media bank." : isPlaceholder ? placeholderNote : (current?.filename ?? (withAlt && (altEn || altNo) ? altEn || altNo : null));
   const accepts = accept ?? (kind === "image" ? "image/*" : "video/mp4,video/webm");
 
+  // What the form reads, and the Edit view: the same whichever way the field is drawn.
+  const inner = (
+    <>
+        {/* The form's view of this field. The file input is always mounted, so a chosen file survives the editor closing. */}
+        <input ref={fileInput} type="file" accept={accepts} onChange={onFile} className="hidden" tabIndex={-1} />
+        <input type="hidden" name={`${name}.existing`} value={removed ? "" : ref} />
+        <input type="hidden" name={`${name}.remove`} value={removed ? "on" : ""} />
+        {crop && (
+          <>
+            <input type="hidden" name={`${name}.scale`} value={Math.round(t.scale * 100)} />
+            <input type="hidden" name={`${name}.x`} value={Math.round(t.x * 10) / 10} />
+            <input type="hidden" name={`${name}.y`} value={Math.round(t.y * 10) / 10} />
+          </>
+        )}
+        {withAlt && (
+          <>
+            <input type="hidden" name={`${name}.alt.en`} value={altEn} />
+            <input type="hidden" name={`${name}.alt.no`} value={altNo} />
+          </>
+        )}
+  
+        {open && (
+          <EditDialog
+            label={label}
+            kind={kind}
+            src={shown}
+            isPlaceholder={isPlaceholder}
+            removed={removed}
+            frames={frames}
+            frameIndex={Math.min(frameIndex, frames.length - 1)}
+            setFrameIndex={setFrameIndex}
+            crop={crop && !isPlaceholder}
+            t={t}
+            setT={(next) => setT(clampT(next))}
+            initial={initial}
+            alt={withAlt ? { en: altEn, no: altNo, setEn: setAltEn, setNo: setAltNo } : null}
+            onUpload={() => fileInput.current?.click()}
+            onPick={pick}
+            onRemove={remove}
+            onRestore={restore}
+            onClose={() => setOpen(false)}
+            canRemove={!!src}
+          />
+        )}
+    </>
+  );
+
+  // Compact: just the picture, as a tile in a gallery. Tapping it opens the same Edit view.
+  if (compact) {
+    return (
+      <div className="flex min-w-0 flex-col gap-[4px]">
+        <button type="button" onClick={() => setOpen(true)} aria-label={`Edit ${label}`} className="relative block w-full cursor-pointer text-left outline-offset-2 transition-opacity hover:opacity-80">
+          <Preview src={shown} kind={kind} frame={shownFrame} t={isPlaceholder ? DEFAULT_T : t} dark={dark} className="w-full" />
+          {uploading !== null && (
+            <span role="status" className="absolute inset-0 flex items-center justify-center bg-white/75 font-gotham text-[11px] text-black">
+              {Math.round(uploading * 100)}%
+            </span>
+          )}
+          {removed && <span className="absolute inset-0 flex items-center justify-center bg-white/85 p-[4px] text-center font-gotham text-[11px] leading-tight text-black">Removed when you save</span>}
+        </button>
+        {uploadError && (
+          <span className="font-gotham text-[11px] leading-normal text-[#b00020]" role="alert">
+            {uploadError}
+          </span>
+        )}
+        {inner}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-[6px]">
       <span className="font-gotham text-[11px] leading-normal tracking-[0.2em] uppercase text-black/50">{label}</span>
@@ -170,47 +243,7 @@ export default function MediaEditor({
         </div>
       </div>
 
-      {/* The form's view of this field. The file input is always mounted, so a chosen file survives the editor closing. */}
-      <input ref={fileInput} type="file" accept={accepts} onChange={onFile} className="hidden" tabIndex={-1} />
-      <input type="hidden" name={`${name}.existing`} value={removed ? "" : ref} />
-      <input type="hidden" name={`${name}.remove`} value={removed ? "on" : ""} />
-      {crop && (
-        <>
-          <input type="hidden" name={`${name}.scale`} value={Math.round(t.scale * 100)} />
-          <input type="hidden" name={`${name}.x`} value={Math.round(t.x * 10) / 10} />
-          <input type="hidden" name={`${name}.y`} value={Math.round(t.y * 10) / 10} />
-        </>
-      )}
-      {withAlt && (
-        <>
-          <input type="hidden" name={`${name}.alt.en`} value={altEn} />
-          <input type="hidden" name={`${name}.alt.no`} value={altNo} />
-        </>
-      )}
-
-      {open && (
-        <EditDialog
-          label={label}
-          kind={kind}
-          src={shown}
-          isPlaceholder={isPlaceholder}
-          removed={removed}
-          frames={frames}
-          frameIndex={Math.min(frameIndex, frames.length - 1)}
-          setFrameIndex={setFrameIndex}
-          crop={crop && !isPlaceholder}
-          t={t}
-          setT={(next) => setT(clampT(next))}
-          initial={initial}
-          alt={withAlt ? { en: altEn, no: altNo, setEn: setAltEn, setNo: setAltNo } : null}
-          onUpload={() => fileInput.current?.click()}
-          onPick={pick}
-          onRemove={remove}
-          onRestore={restore}
-          onClose={() => setOpen(false)}
-          canRemove={!!src}
-        />
-      )}
+      {inner}
     </div>
   );
 }

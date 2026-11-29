@@ -65,7 +65,7 @@ export function TextLink({ href, children, className = "" }: { href: string; chi
 }
 
 /** A labelled field. The label sits above in 11px like the cart's measurement rows, not inside. */
-export function Labelled({ label, children, hint, className = "" }: { label: string; children: ReactNode; hint?: string; className?: string }) {
+export function Labelled({ label, children, hint, className = "" }: { label: string; children: ReactNode; hint?: ReactNode; className?: string }) {
   return (
     <label className={`min-w-0 flex min-w-0 flex-col gap-[6px] ${className}`}>
       <span className="font-gotham text-[11px] leading-normal text-black">{label}</span>

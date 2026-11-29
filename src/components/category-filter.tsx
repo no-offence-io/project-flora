@@ -1,51 +1,54 @@
 "use client";
 
 import { useState } from "react";
-import { CATEGORIES, type Category } from "@/lib/catalog-types";
 import { useT } from "@/components/i18n-provider";
 import RolloverText from "./rollover-text";
 
-export type CategorySelection = Category | "All";
-
-const ROWS: CategorySelection[] = [...CATEGORIES, "All"];
+/** A category as the filter shows it: its id, and its name in the visitor's language. */
+export type CategoryChoice = { id: string; label: string };
+/** The id of the category chosen, or null for everything. */
+export type CategorySelection = string | null;
 
 /**
  * Category list from the Figma products page. Desktop shows it as a sidebar under a
  * "Product Categories" title; mobile hides it behind a right-aligned "Filter" toggle.
  */
 export default function CategoryFilter({
+  rows,
   value,
   onChange,
   className = "",
 }: {
+  /** The shop's categories, in the owner's order (Dashboard → Categories). "All" is added after them. */
+  rows: CategoryChoice[];
   value: CategorySelection;
   onChange: (value: CategorySelection) => void;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const t = useT();
-  const labelOf = (row: CategorySelection) => (row === "All" ? t("shop.all") : t(`category.${row}` as const));
+  const ROWS: { id: CategorySelection; label: string }[] = [...rows, { id: null, label: t("shop.all") }];
 
   const list = (
     <ul className="flex w-full flex-col font-gotham text-paragraph text-black">
       {ROWS.map((row, index) => {
-        const active = row === value;
+        const active = row.id === value;
         const last = index === ROWS.length - 1;
         return (
           <li
-            key={row}
+            key={row.id ?? "all"}
             className={`border-t border-black/20 ${last ? "border-b border-b-black/20" : ""} ${active ? "border-b-[0.5px] border-b-black" : ""}`}
           >
             <button
               type="button"
               aria-pressed={active}
               onClick={() => {
-                onChange(row);
+                onChange(row.id);
                 setOpen(false);
               }}
               className={`flex h-[26px] w-full items-center text-left transition-opacity ${active ? "text-black" : "text-black/50 hover:text-black"}`}
             >
-              <RolloverText text={labelOf(row)} />
+              <RolloverText text={row.label} />
             </button>
           </li>
         );

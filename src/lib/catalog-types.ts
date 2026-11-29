@@ -18,9 +18,6 @@ export type ProductSpec = {
   hideOnMobile?: boolean;
 };
 
-/** Must match the `category` list in studio/schemaTypes/documents/product.ts. */
-export const CATEGORIES = ["Tops", "Skirts", "Pants", "Sets", "Accessories"] as const;
-export type Category = (typeof CATEGORIES)[number];
 
 /** How a product is sized: made to the customer's measurements (the default), a fixed size list, or one size. */
 /** A picture the site draws in a box of its own shape, with how it sits there (see media-transform.ts). */
@@ -39,7 +36,8 @@ export type ProductSize = { label: string; stock: number };
 
 export type Product = {
   slug: string;
-  category: Category;
+  /** The id of one of the shop's categories (lib/categories.ts); its name in each language is in settings. */
+  category: string;
   name: string;
   sizing: Sizing;
   /** Only meaningful when `sizing` is "sizes"; each size carries its own stock. */

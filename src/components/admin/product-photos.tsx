@@ -151,3 +151,46 @@ export function NewPhotos() {
     </div>
   );
 }
+
+/**
+ * The product's saved photos as a gallery of small tiles, in an order that can be changed. Each tile
+ * is drawn by the server (a compact photo field, with the hidden field that says which photo it
+ * is); this only decides the order they stand in, and since a form posts its fields in the order
+ * they stand, that is the order the photos are saved in. The first is the shop's thumbnail.
+ */
+export function PhotoGrid({ items }: { items: { key: string; node: ReactNode }[] }) {
+  const [order, setOrder] = useState<string[]>(() => items.map((i) => i.key));
+  // Photos added or removed by a save: keep the chosen order for those still here, put new ones last.
+  const keys = items.map((i) => i.key);
+  const shown = [...order.filter((k) => keys.includes(k)), ...keys.filter((k) => !order.includes(k))];
+  const byKey = new Map(items.map((i) => [i.key, i.node]));
+  const move = (key: string, by: number) => {
+    const at = shown.indexOf(key);
+    const to = at + by;
+    if (to < 0 || to >= shown.length) return;
+    const next = [...shown];
+    [next[at], next[to]] = [next[to], next[at]];
+    setOrder(next);
+  };
+  const arrow = "flex h-[28px] flex-1 items-center justify-center border border-black/20 font-gotham text-[13px] leading-none text-black transition-colors hover:border-black disabled:opacity-25 disabled:hover:border-black/20";
+  return (
+    <div className="grid grid-cols-3 gap-x-[10px] gap-y-[16px] sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-4 xl:grid-cols-5">
+      {shown.map((key, i) => (
+        <div key={key} className="flex min-w-0 flex-col gap-[6px]">
+          {byKey.get(key)}
+          <span className="font-gotham text-[11px] leading-normal text-black/50">{i === 0 ? "Thumbnail" : `Photo ${i + 1}`}</span>
+          {shown.length > 1 && (
+            <span className="flex gap-[4px]">
+              <button type="button" onClick={() => move(key, -1)} disabled={i === 0} aria-label={`Move photo ${i + 1} earlier`} className={arrow}>
+                ←
+              </button>
+              <button type="button" onClick={() => move(key, 1)} disabled={i === shown.length - 1} aria-label={`Move photo ${i + 1} later`} className={arrow}>
+                →
+              </button>
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -27,8 +27,8 @@ export function Thumb({ url, alt = "", className = "", dark = false }: { url?: s
  * transparent picture on black so it can be seen. `frame` is the shape of the box the site draws
  * the picture in; `crop` false for pictures the site never crops; `alt` false for fields without a name of their own.
  */
-export function ImageField({ name, label, current, hint, placeholder, dark = false, frame = PORTRAIT_FRAME, frames, crop = true, alt = true }: { name: string; label: string; current: CurrentImage; hint?: string; placeholder?: string; dark?: boolean; frame?: Frame; frames?: Frame[]; crop?: boolean; alt?: boolean }) {
-  return <MediaEditor name={name} label={label} kind="image" current={current} hint={hint} placeholder={placeholder} dark={dark} frame={frame} frames={frames} crop={crop} alt={alt} />;
+export function ImageField({ name, label, current, hint, placeholder, dark = false, frame = PORTRAIT_FRAME, frames, crop = true, alt = true, compact = false }: { name: string; label: string; current: CurrentImage; hint?: string; placeholder?: string; dark?: boolean; frame?: Frame; frames?: Frame[]; crop?: boolean; alt?: boolean; compact?: boolean }) {
+  return <MediaEditor name={name} label={label} kind="image" current={current} hint={hint} placeholder={placeholder} dark={dark} frame={frame} frames={frames} crop={crop} alt={alt} compact={compact} />;
 }
 
 export function VideoField({ name, label, current, hint, placeholder, frame = WIDE_FRAME, frames }: { name: string; label: string; current: CurrentVideo; hint?: string; placeholder?: string; frame?: Frame; frames?: Frame[] }) {

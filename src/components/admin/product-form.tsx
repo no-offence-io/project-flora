@@ -1,13 +1,15 @@
 import Image from "next/image";
 import ColourList from "@/components/admin/colour-list";
 import ShowWhen from "@/components/admin/show-when";
+import CategoryPicker from "@/components/admin/category-picker";
 import SafeForm from "@/components/admin/safe-form";
-import { NewPhotos, ProductPhotos } from "@/components/admin/product-photos";
+import { NewPhotos, PhotoGrid, ProductPhotos } from "@/components/admin/product-photos";
 import { deleteProduct, makeGif, removeGif, saveProduct } from "@/app/admin/(app)/actions";
 import { ImageField, productFrames } from "@/components/admin/media-field";
 import { Bilingual, Button, Card, Checkbox, Input, Labelled, Muted, Select, Subheading } from "@/components/admin/ui";
 import { getText, type LocalizedString } from "@/lib/admin/localized";
 import { oreToKroner } from "@/lib/admin/sanity";
+import type { Category } from "@/lib/categories";
 
 export type ProductDoc = {
   _id: string;
@@ -44,7 +46,6 @@ export const PRODUCT_ADMIN_PROJECTION = `{
   "specs": specs[]{ _key, label, value, emphasis, expandable, hideOnMobile }
 }`;
 
-const CATEGORIES = ["Tops", "Skirts", "Pants", "Sets", "Accessories"];
 
 const SIZING_HINT: Record<string, string> = {
   sizes: "A list of sizes below, each with its own stock.",
@@ -58,8 +59,10 @@ const SIZING_HINT: Record<string, string> = {
  * how it looks on the left; price, stock, sizes and details on the right. A Save bar stays in view at
  * the bottom. Fields that don't apply to the choices made are hidden, not just explained.
  */
-export default function ProductForm({ product }: { product: ProductDoc | null }) {
+export default function ProductForm({ product, categories }: { product: ProductDoc | null; /** The shop's categories as they are now. */ categories: Category[] }) {
   const p = product;
+  // A product left in a category that has since been removed keeps showing it, so saving doesn't move it silently.
+  const offered = p?.category && !categories.some((c) => c.id === p.category) ? [...categories, { id: p.category, en: `${p.category} (removed)`, no: "" }] : categories;
   const photos = (p?.images ?? []).filter((img) => img.asset?._ref && img.url);
   const sizeSlots = [...(p?.sizes ?? []), null, null];
   const sizing = p?.sizing === "sizes" ? (p.tailored ? "both" : "sizes") : p?.sizing === "none" ? "none" : "measurements";
@@ -86,16 +89,7 @@ export default function ProductForm({ product }: { product: ProductDoc | null })
                 <Labelled label="Web address" hint="Lowercase letters, numbers and dashes. Changing it breaks old links.">
                   <Input name="slug" defaultValue={p?.slug?.current ?? ""} required pattern="[a-z0-9\-]+" title="Lowercase letters, numbers and dashes, e.g. wrap-skirt" />
                 </Labelled>
-                <Labelled label="Category">
-                  <Select name="category" defaultValue={p?.category ?? ""} required>
-                    <option value="" disabled>
-                      Choose…
-                    </option>
-                    {CATEGORIES.map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </Select>
-                </Labelled>
+                <CategoryPicker categories={offered} value={p?.category ?? ""} />
               </div>
               <Bilingual name="description" label="Description" en={getText(p?.description, "en")} no={getText(p?.description, "no")} multiline rows={5} />
               <Checkbox name="vintage" label="Vintage piece — shown on the Vintage page instead of the shop" defaultChecked={p?.vintage === true} />
@@ -113,16 +107,19 @@ export default function ProductForm({ product }: { product: ProductDoc | null })
           <Card>
             <Subheading>Photos</Subheading>
             <div className="h-px w-full bg-black/25" />
-            {/* Each photo as the shop's card draws it, with an Edit view: place it in the box, swap it, name it, remove it. The first is the thumbnail. */}
+            {/* A gallery of small tiles, so twenty photos are still one screen. Tap one for its Edit view (place it, swap it, name it, remove it); the arrows change the order, and the first is the thumbnail. */}
             {photos.length ? (
-              <div className="grid gap-[24px] xl:grid-cols-2">
-                {photos.map((img, i) => (
-                  <div key={img._key} className="min-w-0">
-                    <input type="hidden" name="imageKey" value={img._key} />
-                    <ImageField name={`image_${img._key}`} label={i === 0 ? "Thumbnail (first photo)" : `Photo ${i + 1}`} current={{ _ref: img.asset!._ref, url: img.url!, alt: img.alt, scale: img.scale, x: img.x, y: img.y }} frames={productFrames(p?.vintage === true)} />
-                  </div>
-                ))}
-              </div>
+              <PhotoGrid
+                items={photos.map((img, i) => ({
+                  key: img._key,
+                  node: (
+                    <>
+                      <input type="hidden" name="imageKey" value={img._key} />
+                      <ImageField compact name={`image_${img._key}`} label={`photo ${i + 1}`} current={{ _ref: img.asset!._ref, url: img.url!, alt: img.alt, scale: img.scale, x: img.x, y: img.y }} frames={productFrames(p?.vintage === true)} />
+                    </>
+                  ),
+                }))}
+              />
             ) : (
               <Muted>No photos yet.</Muted>
             )}

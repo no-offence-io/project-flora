@@ -38,7 +38,7 @@ export const product = defineType({
       title: 'Category',
       type: 'string',
       group: 'content',
-      options: {list: ['Tops', 'Skirts', 'Pants', 'Sets', 'Accessories'], layout: 'radio'},
+      description: 'The id of one of the shop categories. They are managed in the dashboard (Categories), where each has a name in both languages.',
       validation: (rule) => rule.required(),
     }),
     defineField({
