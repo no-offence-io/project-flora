@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Image from "next/image";
 import ColourList from "@/components/admin/colour-list";
 import ShowWhen from "@/components/admin/show-when";
@@ -6,7 +7,7 @@ import SafeForm from "@/components/admin/safe-form";
 import { NewPhotos, PhotoGrid, ProductPhotos } from "@/components/admin/product-photos";
 import { deleteProduct, makeGif, removeGif, saveProduct } from "@/app/admin/(app)/actions";
 import { ImageField, productFrames } from "@/components/admin/media-field";
-import { Bilingual, Button, Card, Checkbox, Input, Labelled, Muted, QUIET_NORWEGIAN, Select, Subheading } from "@/components/admin/ui";
+import { Button, Card, Checkbox, Input, Labelled, Muted, QUIET_NORWEGIAN, Select, Subheading } from "@/components/admin/ui";
 import RichTextEditor from "@/components/admin/rich-text-editor";
 import { cleanRich, matches, richFromPlain } from "@/lib/rich-text";
 import SizingChoice from "@/components/admin/sizing-choice";
@@ -14,9 +15,13 @@ import { getText, type LocalizedString } from "@/lib/admin/localized";
 import { oreToKroner } from "@/lib/admin/sanity";
 import { categoriesOf, type Category } from "@/lib/categories";
 import TagInput from "@/components/admin/tag-input";
+import SpecList from "@/components/admin/spec-list";
+import SizeList from "@/components/admin/size-list";
 
 export type ProductDoc = {
   _id: string;
+  /** Changes with every save; the form starts afresh from what was saved (see below). */
+  _rev?: string;
   name?: LocalizedString;
   slug?: { current?: string };
   category?: string;
@@ -76,15 +81,16 @@ export default function ProductForm({ product, categories }: { product: ProductD
   const p = product;
   const offered = categories;
   const photos = (p?.images ?? []).filter((img) => img.asset?._ref && img.url);
-  const sizeSlots = [...(p?.sizes ?? []), null, null];
   const sizing = p?.sizing === "sizes" ? (p.tailored ? "both" : "sizes") : p?.sizing === "none" ? "none" : "measurements";
   const sized = sizing === "sizes" || sizing === "both";
   const counted = p?.trackStock !== false;
-  const specSlots = [...(p?.specs ?? []), null];
   const hasNorwegian = Boolean(getText(p?.description, "no")) || (p?.specs ?? []).some((row) => getText(row.label, "no") || getText(row.value, "no"));
 
   return (
     <SafeForm action={saveProduct} also={{ gif: makeGif, removeGif, delete: deleteProduct }} className="group/product flex flex-col gap-[24px]">
+      {/* After every save the fields start afresh from what was saved. Without this, a row just added
+          (a detail, a size) stayed filled in on screen as a new row, and the next save added it again. */}
+      <Fragment key={p?._rev ?? "new"}>
       <ProductPhotos saved={photos.map((img) => ({ key: img._key, ref: img.asset!._ref, url: img.url! }))}>
       {p && <input type="hidden" name="id" value={p._id} />}
 
@@ -92,7 +98,7 @@ export default function ProductForm({ product, categories }: { product: ProductD
         {/* What it is, and how it looks */}
         <div className="flex min-w-0 flex-col gap-[24px]">
           <Card>
-            <Subheading>Name & description</Subheading>
+            <Subheading>Name & category</Subheading>
             <div className="h-px w-full bg-black/25" />
             <div className="flex flex-col gap-[24px]">
               <Labelled label="Name" hint="Product names are always in English — the same on the Norwegian site.">
@@ -104,29 +110,6 @@ export default function ProductForm({ product, categories }: { product: ProductD
                 </Labelled>
                 <CategoryPicker categories={offered} values={categoriesOf(p)} />
               </div>
-              {/* Not a <label>: tapping the text would otherwise press the first button in the toolbar. */}
-              <div className="flex min-w-0 flex-col gap-[6px]">
-                <span className="font-gotham text-[11px] leading-normal text-black">Description</span>
-                <RichTextEditor name="descriptionRich.en" label="Description" initial={descriptionFor(p, "en")} />
-                <span className="font-gotham text-[11px] leading-normal text-black/50">Select words and tap B for bold, or start a list or a heading. Text pasted from your old shop keeps its bold and lists.</span>
-              </div>
-              <div className={QUIET_NORWEGIAN}>
-                <div className="flex min-w-0 flex-col gap-[6px]">
-                  <span className="font-gotham text-[11px] leading-normal text-black">Description, Norsk</span>
-                  <RichTextEditor name="descriptionRich.no" label="Description, Norsk" initial={descriptionFor(p, "no")} />
-                  <span className="font-gotham text-[11px] leading-normal text-black/50">Leave empty to show the English.</span>
-                </div>
-              </div>
-              <label className="flex cursor-pointer items-start gap-[10px] font-gotham text-paragraph text-black">
-                <input type="checkbox" name="showNorwegian" className="show-norwegian mt-[1px] h-[18px] w-[18px] shrink-0 accent-black" />
-                <span className="flex min-w-0 flex-col">
-                  Write Norwegian versions too
-                  <span className="text-[11px] leading-normal text-black/50">
-                    Not needed. Without them, the Norwegian shop shows these texts as you wrote them.
-                    {hasNorwegian && " This product has Norwegian texts from before: each one is removed when you change the text it translates, so the Norwegian shop never shows an outdated one."}
-                  </span>
-                </span>
-              </label>
               <TagInput values={p?.tags ?? []} />
               <Checkbox name="vintage" label="Vintage piece — shown on the Vintage page instead of the shop" defaultChecked={p?.vintage === true} />
               <ShowWhen field="vintage" values={["on"]} initial={p?.vintage === true}>
@@ -139,38 +122,8 @@ export default function ProductForm({ product, categories }: { product: ProductD
               </ShowWhen>
             </div>
           </Card>
-
-          <Card>
-            <Subheading>Photos</Subheading>
-            <div className="h-px w-full bg-black/25" />
-            {/* A gallery of small tiles, so twenty photos are still one screen. Tap one for its Edit view (place it, swap it, name it, remove it); the arrows change the order, and the first is the thumbnail. */}
-            {photos.length ? (
-              <PhotoGrid
-                items={photos.map((img, i) => ({
-                  key: img._key,
-                  node: (
-                    <>
-                      <input type="hidden" name="imageKey" value={img._key} />
-                      <ImageField compact name={`image_${img._key}`} label={`photo ${i + 1}`} current={{ _ref: img.asset!._ref, url: img.url!, alt: img.alt, scale: img.scale, x: img.x, y: img.y }} frames={productFrames(p?.vintage === true)} />
-                    </>
-                  ),
-                }))}
-              />
-            ) : (
-              <Muted>No photos yet.</Muted>
-            )}
-            <NewPhotos />
-          </Card>
-
-          <Card>
-            <Subheading>Colours</Subheading>
-            <div className="h-px w-full bg-black/25" />
-            <Muted>Only for a piece that comes in more than one colour. For each colour, tap the photos that show it, or add a new photo right there; the colour dot and the name fill in by themselves. A colour can have its own price. Customers then choose a colour on the product page, and the order says which.</Muted>
-            <ColourList photos={photos.map((img) => ({ key: img._key, ref: img.asset!._ref, url: img.url! }))} saved={p?.colors ?? []} />
-          </Card>
         </div>
 
-        {/* What it costs, how many, how it is sized, and the details */}
         <div className="flex min-w-0 flex-col gap-[24px]">
           <Card>
             <Subheading>Price & stock</Subheading>
@@ -206,40 +159,87 @@ export default function ProductForm({ product, categories }: { product: ProductD
               <Checkbox name="visible" label="Show in the shop" defaultChecked={p ? p.visible !== false : true} />
             </div>
           </Card>
+        </div>
+      </div>
 
+      {/* The description across the whole width: long texts are easier to read and write here. */}
+      <Card>
+        <Subheading>Description</Subheading>
+        <div className="h-px w-full bg-black/25" />
+        <div className="flex flex-col gap-[24px]">
+        {/* Not a <label>: tapping the text would otherwise press the first button in the toolbar. */}
+        <div className="flex min-w-0 flex-col gap-[6px]">
+          <span className="font-gotham text-[11px] leading-normal text-black">Description</span>
+          <RichTextEditor name="descriptionRich.en" label="Description" initial={descriptionFor(p, "en")} />
+          <span className="font-gotham text-[11px] leading-normal text-black/50">Select words and tap B for bold, or start a list or a heading. Text pasted from your old shop keeps its bold and lists.</span>
+        </div>
+        <div className={QUIET_NORWEGIAN}>
+          <div className="flex min-w-0 flex-col gap-[6px]">
+            <span className="font-gotham text-[11px] leading-normal text-black">Description, Norsk</span>
+            <RichTextEditor name="descriptionRich.no" label="Description, Norsk" initial={descriptionFor(p, "no")} />
+            <span className="font-gotham text-[11px] leading-normal text-black/50">Leave empty to show the English.</span>
+          </div>
+        </div>
+        <label className="flex cursor-pointer items-start gap-[10px] font-gotham text-paragraph text-black">
+          <input type="checkbox" name="showNorwegian" className="show-norwegian mt-[1px] h-[18px] w-[18px] shrink-0 accent-black" />
+          <span className="flex min-w-0 flex-col">
+            Write Norwegian versions too
+            <span className="text-[11px] leading-normal text-black/50">
+              Not needed. Without them, the Norwegian shop shows these texts as you wrote them.
+              {hasNorwegian && " This product has Norwegian texts from before: each one is removed when you change the text it translates, so the Norwegian shop never shows an outdated one."}
+            </span>
+          </span>
+        </label>
+        </div>
+      </Card>
+
+      <div className="grid items-start gap-[24px] lg:grid-cols-2 lg:gap-[24px]">
+        <div className="flex min-w-0 flex-col gap-[24px]">
+
+          <Card>
+            <Subheading>Photos</Subheading>
+            <div className="h-px w-full bg-black/25" />
+            {/* A gallery of small tiles, so twenty photos are still one screen. Tap one for its Edit view (place it, swap it, name it, remove it); the arrows change the order, and the first is the thumbnail. */}
+            {photos.length ? (
+              <PhotoGrid
+                items={photos.map((img, i) => ({
+                  key: img._key,
+                  node: (
+                    <>
+                      <input type="hidden" name="imageKey" value={img._key} />
+                      <ImageField compact name={`image_${img._key}`} label={`photo ${i + 1}`} current={{ _ref: img.asset!._ref, url: img.url!, alt: img.alt, scale: img.scale, x: img.x, y: img.y }} frames={productFrames(p?.vintage === true)} />
+                    </>
+                  ),
+                }))}
+              />
+            ) : (
+              <Muted>No photos yet.</Muted>
+            )}
+            <NewPhotos />
+          </Card>
+
+          <Card>
+            <Subheading>Colours</Subheading>
+            <div className="h-px w-full bg-black/25" />
+            <Muted>Only for a piece that comes in more than one colour. For each colour, tap the photos that show it, or add a new photo right there; the colour dot and the name fill in by themselves. A colour can have its own price. Customers then choose a colour on the product page, and the order says which.</Muted>
+            <ColourList photos={photos.map((img) => ({ key: img._key, ref: img.asset!._ref, url: img.url! }))} saved={p?.colors ?? []} />
+          </Card>
+        </div>
+
+        {/* What it costs, how many, how it is sized, and the details */}
+        <div className="flex min-w-0 flex-col gap-[24px]">
           <Card>
             <Subheading>Sizing</Subheading>
             <div className="h-px w-full bg-black/25" />
             <div className="flex flex-col gap-[24px]">
               <SizingChoice initial={sizing} />
               <ShowWhen field="sizing" values={["both"]} initial={sizing === "both"} disable>
-                <Labelled label="Extra for Tailored (kr)" hint="Added to the price when the customer chooses Tailored. Leave at 0 for the same price.">
-                  <Input name="tailoredExtra" inputMode="decimal" defaultValue={oreToKroner(p?.tailoredExtraOre) || "0"} pattern="\d+([.,]\d{1,2})?" title="An amount in kroner, e.g. 300, or 0" />
+                <Labelled label="Tailored price (kr)" hint="What the piece costs made to measure. Leave empty for the same as the price. A colour with its own price costs the same amount more when tailored.">
+                  <Input name="tailoredPrice" inputMode="decimal" defaultValue={p?.tailoredExtraOre ? oreToKroner((p.priceOre ?? 0) + p.tailoredExtraOre) : ""} placeholder="Same as the price" pattern="\s*\d[\d\s]*([.,]\d{1,2})?\s*" title="A price in kroner, e.g. 2490" />
                 </Labelled>
               </ShowWhen>
               <ShowWhen field="sizing" values={["sizes", "both"]} initial={sized}>
-                <div className="flex flex-col gap-[12px]">
-                  <Muted className="text-[11px]">Sizes. Empty rows are ignored.</Muted>
-                  <input type="hidden" name="sizeCount" value={sizeSlots.length} />
-                  {sizeSlots.map((sz, i) => (
-                    <div key={sz?._key ?? `new-${i}`} className="flex min-w-0 flex-wrap items-end gap-[12px]">
-                      <input type="hidden" name={`sizeKey_${i}`} value={sz?._key ?? ""} />
-                      <Labelled label="Size" className="min-w-[120px] flex-1">
-                        <Input name={`sizeLabel_${i}`} defaultValue={sz?.label ?? ""} placeholder="e.g. S, M, 38" pattern="[A-Za-z0-9 .\/\-]{1,20}" title="Letters, numbers, space, . / - (up to 20)" />
-                      </Labelled>
-                      <ShowWhen field="trackStock" values={["on"]} initial={counted}>
-                        <Labelled label="In stock" className="w-[110px]">
-                          <Input name={`sizeStock_${i}`} type="number" min={0} step={1} defaultValue={sz?.stock ?? 0} />
-                        </Labelled>
-                      </ShowWhen>
-                      {sz && (
-                        <label className="flex h-[44px] items-center gap-[6px] whitespace-nowrap text-[11px] text-black/50">
-                          <input type="checkbox" name={`sizeRemove_${i}`} className="accent-black" /> Remove
-                        </label>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                <SizeList saved={p?.sizes ?? []} counted={counted} />
               </ShowWhen>
             </div>
           </Card>
@@ -248,21 +248,7 @@ export default function ProductForm({ product, categories }: { product: ProductD
             <Subheading>Details list</Subheading>
             <div className="h-px w-full bg-black/25" />
             <Muted>The rows under the price on the product page (material, fit, care…).</Muted>
-            <input type="hidden" name="specCount" value={specSlots.length} />
-            {specSlots.map((row, i) => (
-              <div key={row?._key ?? "new"} className="flex flex-col gap-[18px] border-t border-black/25 pt-[18px]">
-                <Muted>{row ? `Row ${i + 1}` : "Add a row"}</Muted>
-                <input type="hidden" name={`specKey_${i}`} value={row?._key ?? ""} />
-                <Bilingual quietNorwegian name={`specLabel_${i}`} label="Label" en={getText(row?.label, "en")} no={getText(row?.label, "no")} />
-                <Bilingual quietNorwegian name={`specValue_${i}`} label="Value" en={getText(row?.value, "en")} no={getText(row?.value, "no")} />
-                <div className="flex flex-col gap-[12px] md:flex-row md:flex-wrap md:gap-x-[24px]">
-                  <Checkbox name={`specEmphasis_${i}`} label="Highlight" defaultChecked={row?.emphasis ?? false} />
-                  <Checkbox name={`specExpandable_${i}`} label="Collapsible on mobile" defaultChecked={row?.expandable ?? false} />
-                  <Checkbox name={`specHideOnMobile_${i}`} label="Hide on mobile" defaultChecked={row?.hideOnMobile ?? false} />
-                </div>
-                {row && <Checkbox name={`specRemove_${i}`} label="Remove this row" />}
-              </div>
-            ))}
+            <SpecList saved={p?.specs ?? []} />
           </Card>
 
           <Card>
@@ -307,6 +293,7 @@ export default function ProductForm({ product, categories }: { product: ProductD
         <span className="hidden font-gotham text-[11px] leading-normal text-black/50 md:inline">Nothing changes in the shop until you save.</span>
       </div>
       </ProductPhotos>
+      </Fragment>
     </SafeForm>
   );
 }

@@ -10,6 +10,7 @@ import { holdDiscount, releaseDiscount } from "@/lib/discounts";
 import { translator } from "@/lib/i18n";
 import { allow, count, overLimit } from "@/lib/rate-limit";
 import { checkoutMetadata } from "@/lib/checkout-metadata";
+import { regionKey, regionProblem } from "@/lib/regions";
 import { assertStripeEnvironment, getStripe, StripeConfigError } from "@/lib/stripe";
 
 /** A PaymentIntent can only have its amount changed before the customer has confirmed it. */
@@ -39,14 +40,23 @@ export async function POST(req: Request) {
   }
   const { items, customer, paymentIntentId, discountCode, visit } = parsed.data;
   const country = customer?.country ?? parsed.data.country;
+  const lang = await getLanguage();
+  const t = translator(lang);
+  // The state, for a country that has them: shipping can cost more to some (Hawaii). One that is not
+  // the country's own is no state; with the customer's details, a state is required and must go
+  // with the ZIP code (lib/regions.ts).
+  const typedRegion = customer?.region ?? parsed.data.region;
+  const region = regionKey(country, typedRegion) ? typedRegion!.trim().toUpperCase() : undefined;
+  if (customer) {
+    const problem = regionProblem(customer.country, customer.region, customer.postcode);
+    if (problem) return NextResponse.json({ error: t(problem) }, { status: 400 });
+  }
 
   // Guessing at discount codes: after too many that don't exist, codes from this visitor are not
   // looked at for a while. Only wrong guesses are counted, so a customer with a real code never notices.
   // Whatever is said back is in the language the customer is shopping in.
-  const lang = await getLanguage();
-  const t = translator(lang);
   const guessing = discountCode ? await overLimit("discount", req.headers) : false;
-  const first = await quoteCart(items, { country, lang, discountCode: guessing ? undefined : discountCode });
+  const first = await quoteCart(items, { country, region, lang, discountCode: guessing ? undefined : discountCode });
   if ("error" in first) return NextResponse.json({ error: first.error }, { status: 400 });
   let quote: CartQuote = guessing ? { ...first, discountError: t("err.tooManyCodes") } : first;
   if (!guessing && discountCode && quote.discountProblem === "notValid") await count("discount", req.headers);
@@ -78,7 +88,7 @@ export async function POST(req: Request) {
       const key = heldBefore || randomUUID();
       if (await holdDiscount(quote.discount.docId, key)) quote.discount.holdKey = key;
       else {
-        const without = await quoteCart(items, { country, lang });
+        const without = await quoteCart(items, { country, region, lang });
         if ("error" in without) return NextResponse.json({ error: without.error }, { status: 400 });
         quote = { ...without, discountError: t("code.usedUp"), discountProblem: "usedUp" };
       }
@@ -88,7 +98,7 @@ export async function POST(req: Request) {
 
     // Price as charged, sizes and measurements travel on the intent, so the order record never has
     // to re-derive them later — and the customer's language, so their emails match the site they saw.
-    const metadata = checkoutMetadata({ quote, lang, country, customer, visit, userAgent: req.headers.get("user-agent"), account });
+    const metadata = checkoutMetadata({ quote, lang, country, region, customer, visit, userAgent: req.headers.get("user-agent"), account });
     const receipt = customer ? { receipt_email: customer.email } : {};
 
     // A signed-in customer gets a Stripe customer record (made once, id kept on their account), so

@@ -6,7 +6,7 @@ import { adminClient } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
 import { countByCategory, parseCategories } from "@/lib/categories";
 
-/** The shop's categories: add one, rename one, change their order. A product is put in one or more categories on its own page. */
+/** The shop's categories: add one, rename one, group them. They are listed in alphabetical order. A product is put in one or more categories on its own page. */
 export default async function CategoriesPage({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
   await requireAdmin();
   const { saved, error } = await searchParams;
@@ -20,7 +20,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
       <div className="flex flex-col gap-[12px]">
         <TextLink href="/admin/products">← Products</TextLink>
         <Heading>Categories</Heading>
-        <Muted>The groups customers filter the shop by. Give each one a name in both languages; the shop lists them in this order, and leaves out any that has no products yet. Renaming a category renames it on all its products.</Muted>
+        <Muted>The groups customers filter the shop by. Give each one a name in both languages; the shop lists them in alphabetical order, and leaves out any that has no products yet. Renaming a category renames it on all its products.</Muted>
         <Muted>A category can sit under another one, like Bags and Jewellery under +: choose it under &quot;Under&quot;, or use &quot;+ Add one under&quot;. Choosing + in the shop then shows everything under it too.</Muted>
         {saved && <Muted>Saved.</Muted>}
         {error && (

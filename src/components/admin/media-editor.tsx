@@ -195,15 +195,29 @@ export default function MediaEditor({
   if (compact) {
     return (
       <div className="flex min-w-0 flex-col gap-[4px]">
-        <button type="button" onClick={() => setOpen(true)} aria-label={`Edit ${label}`} className="relative block w-full cursor-pointer text-left outline-offset-2 transition-opacity hover:opacity-80">
-          <Preview src={shown} kind={kind} frame={shownFrame} t={isPlaceholder ? DEFAULT_T : t} dark={dark} className="w-full" />
-          {uploading !== null && (
-            <span role="status" className="absolute inset-0 flex items-center justify-center bg-white/75 font-gotham text-[11px] text-black">
-              {Math.round(uploading * 100)}%
-            </span>
+        <div className="relative">
+          <button type="button" onClick={() => setOpen(true)} aria-label={`Edit ${label}`} className="relative block w-full cursor-pointer text-left outline-offset-2 transition-opacity hover:opacity-80">
+            <Preview src={shown} kind={kind} frame={shownFrame} t={isPlaceholder ? DEFAULT_T : t} dark={dark} className="w-full" />
+            {uploading !== null && (
+              <span role="status" className="absolute inset-0 flex items-center justify-center bg-white/75 font-gotham text-[11px] text-black">
+                {Math.round(uploading * 100)}%
+              </span>
+            )}
+            {removed && <span className="absolute inset-0 flex items-center justify-center bg-white/85 p-[4px] pt-[28px] text-center font-gotham text-[11px] leading-tight text-black">Removed when you save</span>}
+          </button>
+          {/* Remove right on the tile, without opening the photo; tapped again before saving, it brings the photo back. */}
+          {(src || removed) && uploading === null && (
+            <button
+              type="button"
+              onClick={removed ? restore : remove}
+              aria-label={removed ? `Keep ${label}` : `Remove ${label}`}
+              title={removed ? "Keep this photo" : "Remove this photo"}
+              className={`absolute top-[4px] right-[4px] flex h-[30px] min-w-[30px] items-center justify-center rounded-full px-[8px] font-gotham text-[13px] leading-none shadow-[0_1px_4px_rgba(0,0,0,0.2)] transition-colors ${removed ? "bg-white text-black underline" : "bg-white/90 text-black hover:bg-black hover:text-white"}`}
+            >
+              {removed ? "Undo" : <span aria-hidden>✕</span>}
+            </button>
           )}
-          {removed && <span className="absolute inset-0 flex items-center justify-center bg-white/85 p-[4px] text-center font-gotham text-[11px] leading-tight text-black">Removed when you save</span>}
-        </button>
+        </div>
         {uploadError && (
           <span className="font-gotham text-[11px] leading-normal text-[#b00020]" role="alert">
             {uploadError}

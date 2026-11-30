@@ -7,6 +7,7 @@ import { z } from "zod";
 import { readLocalizedBlocks, readLocalizedString, withoutStaleNorwegian } from "@/lib/admin/localized";
 import { colourPriceOre } from "@/lib/colour-prices";
 import { gramsFrom } from "@/lib/shipping-rates";
+import { isTailoredWord, SIZE_LABEL, splitSizes } from "@/lib/admin/size-labels";
 import { cleanRich, plainOf } from "@/lib/rich-text";
 import { adminClient, kronerToOre } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
@@ -131,7 +132,11 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
   // The stock number only matters when stock is counted and there are no sizes; a field that wasn't shown isn't sent.
   const stockRaw = formData.get("stock");
   const stock = stockRaw === null || String(stockRaw).trim() === "" ? 0 : Number(stockRaw);
-  const tailoredExtraOre = tailored ? (kronerToOre(formData.get("tailoredExtra")) ?? 0) : 0;
+  // Tailored: the owner types what it costs made to measure; stored as what that adds to the price,
+  // so a colour with its own price costs the same amount more. A form from before sends the extra.
+  const tailoredTyped = formData.get("tailoredPrice");
+  const tailoredPriceOre = tailoredTyped === null ? undefined : kronerToOre(tailoredTyped);
+  const tailoredExtraOre = !tailored ? 0 : tailoredTyped === null ? (kronerToOre(formData.get("tailoredExtra")) ?? 0) : tailoredPriceOre === undefined ? 0 : tailoredPriceOre - (priceOre ?? 0);
   // Packed, in grams, for shipping priced by weight; empty is "not set".
   const weightTyped = String(formData.get("weight") ?? "").trim();
   const weightGrams = gramsFrom(weightTyped);
@@ -144,7 +149,8 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
   if (!chosen.length) fail("Tick at least one category.");
   if (priceOre === undefined || priceOre < 0) fail("A price is needed, in kroner, e.g. 890.");
   if (!Number.isInteger(stock) || stock < 0) fail("Stock must be a whole number, 0 or more.");
-  if (tailoredExtraOre < 0) fail("The extra for Tailored can't be negative.");
+  if (tailored && tailoredTyped !== null && String(tailoredTyped).trim() && tailoredPriceOre === undefined) fail(`The tailored price "${String(tailoredTyped).trim()}" is not an amount. Write it in kroner, e.g. 2490.`);
+  if (tailoredExtraOre < 0) fail(tailoredTyped === null ? "The extra for Tailored can't be negative." : `The tailored price can't be lower than the price (${((priceOre ?? 0) / 100).toLocaleString("nb-NO")} kr). Leave it empty for the same price.`);
   if (weightGrams === undefined) fail(`The weight should be in whole grams, e.g. 450 (not "${weightTyped}").`);
   if (compareAtPriceOre !== undefined && compareAtPriceOre <= priceOre!) fail("The previous price should be higher than the price.");
   const clash = await client.fetch<string | null>(`*[_type == "product" && slug.current == $slug && !(_id in [$id, "drafts." + $id])][0]._id`, { slug, id: id || "-" });
@@ -207,17 +213,21 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
     visible: formData.get("visible") === "on",
   };
 
-  // Sizes: numbered slots like the colours below; a blank label drops the slot.
-  const sizes = [];
-  for (let i = 0; i < (Number(formData.get("sizeCount")) || 0); i++) {
+  // Sizes, one per row in the order shown. Several typed in one box ("xs, s, m") become one each, and
+  // Tailored typed as a size is left out: it is the tick above. A size twice is kept once.
+  const sizes: { _key: string; _type: "size"; label: string; stock: number }[] = [];
+  for (let i = 0; i < Math.min(Number(formData.get("sizeCount")) || 0, 60); i++) {
     if (formData.get(`sizeRemove_${i}`) === "on") continue;
-    const label = String(formData.get(`sizeLabel_${i}`) ?? "").trim();
-    if (!label) continue;
-    if (!/^[A-Za-z0-9 ./-]{1,20}$/.test(label)) fail(`Size "${label}" may only use letters, numbers, space, . / -.`);
+    const labels = splitSizes(String(formData.get(`sizeLabel_${i}`) ?? "")).filter((l) => !isTailoredWord(l));
     const sizeStockRaw = formData.get(`sizeStock_${i}`);
     const sizeStock = sizeStockRaw === null || String(sizeStockRaw).trim() === "" ? 0 : Number(sizeStockRaw);
-    if (!Number.isInteger(sizeStock) || sizeStock < 0) fail(`Stock for size ${label} must be a whole number, 0 or more.`);
-    sizes.push({ _key: String(formData.get(`sizeKey_${i}`) ?? "") || `z${Date.now().toString(36)}${i}`, _type: "size", label, stock: sizeStock });
+    labels.forEach((label, j) => {
+      if (!SIZE_LABEL.test(label)) fail(`Size "${label}" may only use letters, numbers, space, . / - (up to 20).`);
+      if (!Number.isInteger(sizeStock) || sizeStock < 0) fail(`Stock for size ${label} must be a whole number, 0 or more.`);
+      if (sizes.some((z) => z.label.toLowerCase() === label.toLowerCase())) return;
+      const key = j === 0 ? String(formData.get(`sizeKey_${i}`) ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) : "";
+      sizes.push({ _key: key || `z${Date.now().toString(36)}${i}${j}`, _type: "size", label, stock: sizeStock });
+    });
   }
   if (sizing === "sizes" && sizes.length === 0) fail("Add at least one size, or choose another way of sizing.");
 
@@ -312,10 +322,45 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
 export async function deleteProduct(formData: FormData) {
   await requireAdmin();
   const id = String(formData.get("id") ?? "");
-  if (!id) return;
-  await adminClient().delete(id);
+  if (!id || id.startsWith("drafts.")) return;
+  // A product only. The orders it was in keep their own copy of its name, price and photo.
+  const kind = await adminClient().fetch<string | null>(`*[_id == $id][0]._type`, { id });
+  if (kind === "product") await adminClient().transaction().delete(id).delete(`drafts.${id}`).commit();
+  revalidatePath("/admin");
   revalidatePath("/admin/products");
-  redirect("/admin/products");
+  redirect(backToProducts(formData));
+}
+
+/** Where a button on the products list goes back to: the list as it was (its filters), never anywhere else. */
+function backToProducts(formData: FormData): string {
+  const back = String(formData.get("back") ?? "");
+  return /^\/admin\/products(\?[^\s]*)?$/.test(back) ? back : "/admin/products";
+}
+
+/**
+ * A copy of a product to make a new one from, as in the owner's old shop: everything the same
+ * (photos, colours, sizes, texts, prices) except a name ending in "(copy)", a web address of its own,
+ * no GIF, and hidden from the shop until it is made visible. The copy opens for editing.
+ */
+export async function duplicateProduct(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const client = adminClient();
+  const source = id && !id.startsWith("drafts.") ? await client.fetch<Record<string, unknown> | null>(`*[_id == $id && _type == "product"][0]`, { id }) : null;
+  if (!source) redirect(`${backToProducts(formData)}${backToProducts(formData).includes("?") ? "&" : "?"}error=${encodeURIComponent("That product is no longer there. Nothing was copied.")}`);
+  // Everything but what Sanity keeps per document, and the GIF, which is made from the copy's own photos later.
+  const fields = Object.fromEntries(Object.entries(source!).filter(([k]) => !["_id", "_rev", "_createdAt", "_updatedAt", "gif"].includes(k)));
+  const names = Array.isArray(fields.name) ? (fields.name as { _key?: string; value?: string }[]) : [];
+  const name = names.map((n) => (n.value ? { ...n, value: `${n.value} (copy)`.slice(0, 200) } : n));
+  // A web address no other product has: the original's with -copy, then -copy-2, -copy-3…
+  const base = `${(fields.slug as { current?: string } | undefined)?.current || "product"}`.replace(/-copy(-\d+)?$/, "").slice(0, 80);
+  const taken = new Set(await client.fetch<string[]>(`*[_type == "product" && string::startsWith(slug.current, $base)].slug.current`, { base }));
+  let slug = `${base}-copy`;
+  for (let n = 2; taken.has(slug); n++) slug = `${base}-copy-${n}`;
+  const created = await client.create({ ...fields, _type: "product", name, slug: { _type: "slug", current: slug }, visible: false });
+  revalidatePath("/admin");
+  revalidatePath("/admin/products");
+  redirect(`/admin/products/${created._id}?copied=1`);
 }
 
 export async function saveSettings(formData: FormData) {

@@ -10,6 +10,7 @@ import { vippsDocId } from "@/lib/vipps-checkout";
 import { holdDiscount } from "@/lib/discounts";
 import { translator } from "@/lib/i18n";
 import { allow, overLimit } from "@/lib/rate-limit";
+import { regionKey, regionProblem } from "@/lib/regions";
 import { getWriteClient } from "@/sanity/lib/write";
 
 /** Same as the card request, but the customer is required: Vipps is the last click, not a quote. */
@@ -67,9 +68,13 @@ export async function POST(req: Request) {
 
   const { items, customer, discountCode, visit } = parsed.data;
   const country = customer.country;
+  // A country with states needs one, going with the ZIP code; it can change the shipping (lib/regions.ts).
+  const regionIssue = regionProblem(country, customer.region, customer.postcode);
+  if (regionIssue) return NextResponse.json({ error: t(regionIssue) }, { status: 400 });
+  const region = regionKey(country, customer.region) ? customer.region!.trim().toUpperCase() : undefined;
   // A visitor shut out for guessing at codes (see the card route) gets no code looked at here either.
   if (discountCode && (await overLimit("discount", req.headers))) return NextResponse.json({ error: t("err.tooManyCodes") }, { status: 429 });
-  const quote = await quoteCart(items, { country, discountCode, lang });
+  const quote = await quoteCart(items, { country, region, discountCode, lang });
   if ("error" in quote) return NextResponse.json({ error: quote.error }, { status: 400 });
   const amountOre = quote.totals.totalOre;
   if (amountOre < 100) return NextResponse.json({ error: "Vipps payments start at 1 kr", code: "vipps" }, { status: 400 });
@@ -82,7 +87,7 @@ export async function POST(req: Request) {
     else return NextResponse.json({ error: t("code.usedUp") }, { status: 409 });
   }
   const account = await getCustomer();
-  const metadata = checkoutMetadata({ quote, lang, country, customer, visit, userAgent: req.headers.get("user-agent"), account });
+  const metadata = checkoutMetadata({ quote, lang, country, region, customer, visit, userAgent: req.headers.get("user-agent"), account });
   const client = getWriteClient();
   await client.create({
     _id: vippsDocId(reference),

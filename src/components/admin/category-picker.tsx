@@ -9,7 +9,7 @@ import type { Category } from "@/lib/categories";
  * category indented beneath it. Ticking "Bags" under "+" is enough: the shop shows the piece under
  * "+" too. "+ New category" is right under the list: two names, where it goes, Add, and the new
  * category exists and is ticked, without leaving the product or losing what has been typed on it.
- * Renaming and reordering are on the Categories page, linked from here.
+ * Renaming and grouping are on the Categories page, linked from here.
  *
  * It posts `categories` once per tick (the ids). The boxes for a new one belong to no form, so
  * pressing Enter in them adds the category and never saves the product by accident.
@@ -115,7 +115,7 @@ export default function CategoryPicker({ categories, values }: { categories: Cat
             + New category
           </button>
           <a href="/admin/categories" target="_blank" rel="noreferrer" className="text-black/50 underline hover:text-black">
-            Rename, reorder or group
+            Rename or group
           </a>
         </span>
       )}

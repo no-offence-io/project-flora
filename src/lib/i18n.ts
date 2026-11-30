@@ -80,6 +80,7 @@ const en = {
   "err.addMeasurements": "Please add your measurements for {name}", "err.soldOut": "{name} is sold out", "err.onlyLeft": "Only {count} of {name} available",
   "err.unknownProduct": "One of the items is no longer in the shop. Please remove it from your cart.",
   "err.tooManyPayments": "Too many payments started from here. Please try again in a little while.", "err.tooManyCodes": "Too many codes tried from here. Please try again in an hour.", "err.payStart": "Could not start payment. Please try again.",
+  "form.state": "State", "err.chooseState": "Please choose your state.", "err.zipFormat": "A US ZIP code is 5 digits, e.g. 90210.", "err.zipState": "That ZIP code and state don't go together. Please check them.",
   "code.notValid": "That code is not valid.", "code.notYet": "That code is not active yet.", "code.expired": "That code has expired.", "code.usedUp": "That code has been used up.", "code.minimum": "That code needs an order of at least {amount} kr.",
 } as const;
 
@@ -160,6 +161,7 @@ const no: Record<Key, string> = {
   "err.addMeasurements": "Legg inn målene dine for {name}", "err.soldOut": "{name} er utsolgt", "err.onlyLeft": "Bare {count} av {name} tilgjengelig",
   "err.unknownProduct": "En av varene finnes ikke lenger i butikken. Fjern den fra handlekurven.",
   "err.tooManyPayments": "For mange betalinger er startet herfra. Prøv igjen om litt.", "err.tooManyCodes": "For mange koder er prøvd herfra. Prøv igjen om en time.", "err.payStart": "Kunne ikke starte betalingen. Prøv igjen.",
+  "form.state": "Delstat", "err.chooseState": "Velg delstaten din.", "err.zipFormat": "Et amerikansk postnummer (ZIP) har 5 sifre, f.eks. 90210.", "err.zipState": "Postnummeret og delstaten passer ikke sammen. Sjekk dem.",
   "code.notValid": "Den koden er ikke gyldig.", "code.notYet": "Den koden er ikke aktiv ennå.", "code.expired": "Den koden har utløpt.", "code.usedUp": "Den koden er brukt opp.", "code.minimum": "Den koden krever en bestilling på minst {amount} kr.",
 };
 

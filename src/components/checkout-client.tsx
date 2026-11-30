@@ -147,6 +147,8 @@ function readCustomer(form: HTMLFormElement): Customer {
     firstName: text("first-name"),
     lastName: text("last-name"),
     country: text("country"),
+    // Only there for a country with states (the USA).
+    region: optional("region"),
     street: text("street"),
     apartment: optional("apartment"),
     postcode: text("postcode"),
@@ -165,7 +167,7 @@ function readCustomer(form: HTMLFormElement): Customer {
  * PaymentIntent), shows the server's totals, and mounts Stripe's buttons and card fields against
  * that intent. Every amount on screen and every amount charged comes from the same server quote.
  */
-export type CheckoutAccount = { email: string; firstName?: string; lastName?: string; phonePrefix?: string; phone?: string; street?: string; apartment?: string; postcode?: string; city?: string; country?: string };
+export type CheckoutAccount = { email: string; firstName?: string; lastName?: string; phonePrefix?: string; phone?: string; street?: string; apartment?: string; postcode?: string; city?: string; country?: string; /** The state, for an American address. */ region?: string };
 
 export default function CheckoutClient({ formId, countries, account, vipps }: { formId: string; countries: string[]; account: CheckoutAccount | null; /** Whether the server can take Vipps payments; the button is left out otherwise. */ vipps: boolean }) {
   const { items } = useCart();
@@ -179,6 +181,8 @@ export default function CheckoutClient({ formId, countries, account, vipps }: { 
   const [confirming, setConfirming] = useState(false);
   // The shipping country, sent ahead of the rest of the form so the shipping line follows it.
   const [country, setCountry] = useState<string | null>(null);
+  // And its state, for a country that has them: shipping to Hawaii can cost more than to California.
+  const [region, setRegion] = useState<string | null>(null);
   const [discountCode, setDiscountCode] = useState("");
   const [discountError, setDiscountError] = useState<string | null>(null);
   const intentIdRef = useRef<string | null>(null);
@@ -223,7 +227,7 @@ export default function CheckoutClient({ formId, countries, account, vipps }: { 
             ...(item.measurements.length ? { measurements: item.measurements } : {}),
           })),
           ...(withCustomer ? { customer: withCustomer, ...(readVisit() ? { visit: readVisit() } : {}) } : {}),
-          ...(!withCustomer && country ? { country } : {}),
+          ...(!withCustomer && country ? { country, ...(region ? { region } : {}) } : {}),
           ...(discountCode ? { discountCode } : {}),
           ...(intentIdRef.current
             ? { paymentIntentId: intentIdRef.current }
@@ -263,7 +267,7 @@ export default function CheckoutClient({ formId, countries, account, vipps }: { 
       setQuoteError(null);
       return { ok: true, quote: next };
     },
-    [items, t, country, discountCode],
+    [items, t, country, region, discountCode],
   );
 
   // Keep the billing details on the PaymentIntent up to date as the form is filled in, rather than
@@ -278,7 +282,9 @@ export default function CheckoutClient({ formId, countries, account, vipps }: { 
     let timer = 0;
     const snapshot = () => {
       setCustomer(form.checkValidity() ? readCustomer(form) : null);
-      setCountry(String(new FormData(form).get("country") ?? "") || null);
+      const data = new FormData(form);
+      setCountry(String(data.get("country") ?? "") || null);
+      setRegion(String(data.get("region") ?? "") || null);
     };
     const onInput = () => {
       window.clearTimeout(timer);

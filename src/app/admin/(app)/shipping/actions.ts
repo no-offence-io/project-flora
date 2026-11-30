@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { adminClient } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
 import { checkBands, kronerFrom, type WeightBand } from "@/lib/shipping-rates";
+import { ALL_REGION_KEYS, regionByKey, regionCountry, sameCountry } from "@/lib/regions";
 
 /**
  * Saves what shipping costs: the zones, each with one price or rows by weight, and everywhere else.
@@ -35,19 +36,28 @@ export async function saveShipping(formData: FormData) {
   };
 
   const zones: Record<string, unknown>[] = [];
-  const seen = new Map<string, string>();
+  const seen: { country: string; zone: string }[] = [];
+  const seenRegions = new Map<string, string>();
   const count = Math.min(Number(formData.get("zoneCount")) || 0, 40);
   for (let i = 0; i < count; i++) {
     const name = text(`zoneName_${i}`).trim().slice(0, 60);
     const countries = [...new Set(text(`zoneCountries_${i}`).split(/[,\n;]/).map((c) => c.trim().replace(/\s+/g, " ")).filter(Boolean))].slice(0, 80);
+    // Single states ticked (lib/regions.ts): only ones that exist, each once.
+    const regions = [...new Set(formData.getAll(`zoneRegions_${i}`).map(String).filter((r) => ALL_REGION_KEYS.has(r)))].sort();
     const where = name || `Zone ${i + 1}`;
-    if (!name && !countries.length) continue;
+    if (!name && !countries.length && !regions.length) continue;
     if (!name) fail(`${where} needs a name.`);
-    if (!countries.length) fail(`${where} needs at least one country.`);
+    if (!countries.length && !regions.length) fail(`${where} needs at least one country, or a state ticked.`);
     for (const c of countries) {
-      const other = seen.get(c.toLowerCase());
-      if (other) fail(`${c} is in two zones, ${other} and ${name}. Put it in one of them.`);
-      seen.set(c.toLowerCase(), name);
+      // "USA" and "United States" are the same country.
+      const other = seen.find((x) => sameCountry(x.country, c));
+      if (other) fail(`${c} is in two zones, ${other.zone} and ${name}. Put it in one of them.`);
+      seen.push({ country: c, zone: name });
+    }
+    for (const r of regions) {
+      const other = seenRegions.get(r);
+      if (other) fail(`${regionByKey(r)?.name ?? r} is ticked in two zones, ${other} and ${name}. Tick it in one of them.`);
+      seenRegions.set(r, name);
     }
     const { shippingOre, rates } = pricing(text(`zoneMode_${i}`), `zonePrice_${i}`, `zone${i}UpTo`, `zone${i}Rate`, where);
     zones.push({
@@ -55,6 +65,7 @@ export async function saveShipping(formData: FormData) {
       _type: "shippingZone",
       name,
       countries,
+      regions,
       shippingOre,
       freeShippingFromOre: price(`zoneFreeFrom_${i}`, `${where}, free shipping from`, false),
       rates: rates.map((b, j) => ({ _key: `b${j}`, _type: "weightBand", ...b })),
@@ -64,7 +75,13 @@ export async function saveShipping(formData: FormData) {
   const freeFrom = price("freeShippingFrom", "Everywhere else, free shipping from", false);
   // Every country in a zone is offered in the checkout too, so a zone can never point at a country nobody can choose.
   const typed = text("shipsTo").split(/[,\n;]/).map((c) => c.trim().replace(/\s+/g, " ")).filter(Boolean);
-  const shipsTo = [...new Map([...typed, ...zones.flatMap((z) => z.countries as string[])].map((c) => [c.toLowerCase(), c])).values()].slice(0, 200);
+  const listed = [...typed, ...zones.flatMap((z) => z.countries as string[])];
+  // A state in a zone needs its country in the checkout too, under the name the shop already uses for it ("USA").
+  for (const r of zones.flatMap((z) => z.regions as string[])) {
+    const place = regionByKey(r);
+    if (place && !listed.some((c) => regionCountry(c) === place.countryCode)) listed.push(place.country);
+  }
+  const shipsTo = [...new Map(listed.map((c) => [c.toLowerCase(), c])).values()].slice(0, 200);
 
   const client = adminClient();
   await client.createIfNotExists({ _id: "siteSettings", _type: "siteSettings" });

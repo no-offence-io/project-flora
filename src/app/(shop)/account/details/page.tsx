@@ -4,6 +4,7 @@ import { BUTTON, FIELD, Heading } from "@/components/account-ui";
 import PhonePrefixSelect from "@/components/phone-prefix-select";
 import RolloverText from "@/components/rollover-text";
 import { getShipsTo } from "@/lib/catalog";
+import { regionsOf } from "@/lib/regions";
 import { getCustomer } from "@/lib/customer";
 import { saveDetails } from "@/lib/customer-actions";
 import { COUNTRY_CODES } from "@/data/country-codes";
@@ -45,6 +46,18 @@ export default async function DetailsPage({ searchParams }: { searchParams: Prom
           {field("street", t("form.street"), c.street, "address-line1")}
           {field("apartment", t("form.apartment"), c.apartment, "address-line2")}
         </div>
+        {regionsOf(c.country).length > 0 && (
+          // An American address has a state; it can change what shipping costs.
+          <label className="block">
+            <span className="sr-only">{t("form.state")}</span>
+            <select name="region" defaultValue={c.region ?? ""} autoComplete="address-level1" className={`${FIELD} appearance-none`}>
+              <option value="">{t("form.state")}</option>
+              {regionsOf(c.country).map((r) => (
+                <option key={r.code} value={r.code}>{r.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
         {field("postcode", t("form.postcode"), c.postcode, "postal-code")}
         {field("city", t("form.city"), c.city, "address-level2")}
         <div className="flex gap-[24px]">

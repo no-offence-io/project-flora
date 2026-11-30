@@ -22,7 +22,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   if (!customer) redirect("/account/login");
   const orders = (await ordersFor(customer.email)).slice(0, 3);
   const name = customer.firstName || customer.email.split("@")[0];
-  const address = [customer.street, customer.apartment, [customer.postcode, customer.city].filter(Boolean).join(" "), customer.country].filter(Boolean);
+  // An American address the American way: "Honolulu, HI 96815".
+  const town = customer.region && customer.city ? `${customer.city}, ${customer.region} ${customer.postcode ?? ""}`.trim() : [customer.postcode, customer.city].filter(Boolean).join(" ");
+  const address = [customer.street, customer.apartment, town, customer.country].filter(Boolean);
 
   return (
     <div className="flex flex-col gap-[42px]">

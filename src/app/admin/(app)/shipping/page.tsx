@@ -12,7 +12,7 @@ type Stored = {
   shippingOre?: number | null;
   freeShippingFromOre?: number | null;
   shippingRates?: unknown;
-  shippingZones?: { _key: string; name?: string; countries?: string[]; shippingOre?: number | null; freeShippingFromOre?: number | null; rates?: unknown }[] | null;
+  shippingZones?: { _key: string; name?: string; countries?: string[]; regions?: string[]; shippingOre?: number | null; freeShippingFromOre?: number | null; rates?: unknown }[] | null;
   shipsTo?: string[] | null;
 };
 
@@ -25,7 +25,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
     client.fetch<Stored | null>(`*[_id == "siteSettings"][0]{ shippingOre, freeShippingFromOre, shippingRates, shippingZones, shipsTo }`),
     client.fetch<{ _id: string; name?: LocalizedString }[]>(`*[_type == "product" && visible != false && !(_id in path("drafts.**")) && !(coalesce(weightGrams, 0) > 0)] | order(name[_key == "en"][0].value asc){ _id, name }`),
   ]);
-  const zones = (s?.shippingZones ?? []).map((z) => ({ key: z._key, name: z.name ?? "", countries: z.countries ?? [], shippingOre: z.shippingOre ?? null, freeShippingFromOre: z.freeShippingFromOre ?? null, rates: cleanBands(z.rates) }));
+  const zones = (s?.shippingZones ?? []).map((z) => ({ key: z._key, name: z.name ?? "", countries: z.countries ?? [], regions: z.regions ?? [], shippingOre: z.shippingOre ?? null, freeShippingFromOre: z.freeShippingFromOre ?? null, rates: cleanBands(z.rates) }));
   const rest = { shippingOre: s?.shippingOre ?? null, freeShippingFromOre: s?.freeShippingFromOre ?? null, rates: cleanBands(s?.shippingRates) };
   const byWeight = rest.rates.length > 0 || zones.some((z) => z.rates.length > 0);
   // Keyed by what is stored, so the editor starts afresh from the saved state after each save.
@@ -35,7 +35,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
     <>
       <div className="flex flex-col gap-[12px]">
         <Heading>Shipping</Heading>
-        <Muted>What a parcel costs to send, by country. A zone is a country or a group of countries with the same prices: one price for every parcel, or prices by weight. The weight of a parcel is the weights of the products in it added up; each product&apos;s weight is set on the product.</Muted>
+        <Muted>What a parcel costs to send, by country. A zone is a country or a group of countries with the same prices: one price for every parcel, or prices by weight. A zone can also be single US states (Hawaii, Alaska…): those then cost what their zone says, and the rest of the USA what the USA&apos;s zone says. The weight of a parcel is the weights of the products in it added up; each product&apos;s weight is set on the product.</Muted>
         {saved && <Muted>Saved. The checkout uses the new prices from now on.</Muted>}
         {error && (
           <p className="m-0 font-gotham text-paragraph text-[#b00020]" role="alert">

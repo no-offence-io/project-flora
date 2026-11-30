@@ -96,7 +96,7 @@ export async function recordPaidOrder(payment: PaidPayment): Promise<RecordedOrd
   const computed = computeTotals(
     lines.map((l) => ({ unitPriceOre: l.p, quantity: l.qty })),
     await getShippingRules(),
-    { country: m.country, discount: m.discount ? { code: m.discount, kind: "amount", value: discountOre, freeShipping: false } : null },
+    { country: m.country, region: m.region, discount: m.discount ? { code: m.discount, kind: "amount", value: discountOre, freeShipping: false } : null },
   );
   // The amount the provider actually captured is the truth; the recomputed parts should add up to it.
   const totalOre = payment.amountOre;

@@ -2,28 +2,33 @@
 
 import { useState } from "react";
 import { describeBands, gramsFrom, kronerFrom, type WeightBand } from "@/lib/shipping-rates";
+import { regionByKey, regionCountry, US_STATES } from "@/lib/regions";
 
 /*
  * What shipping costs, set the way the owner had it in her old shop: zones of countries, and in each
  * zone either one price for every parcel or a few rows by weight ("up to 500 g: 15 kr"). Countries
  * in no zone use "Everywhere else", which works the same way.
  *
- * It posts, per zone i: zoneKey_i, zoneName_i, zoneCountries_i, zoneMode_i ("flat" | "weight"),
+ * A zone can also hold single US states, ticked from a list: "Hawaii and Alaska" can cost more than
+ * the rest of the USA. A state ticked in a zone takes that zone's prices even when the USA is in
+ * another zone, and that other zone says which states it leaves out.
+ *
+ * It posts, per zone i: zoneKey_i, zoneName_i, zoneCountries_i, zoneRegions_i (one per state ticked, "US-HI"), zoneMode_i ("flat" | "weight"),
  * zonePrice_i, zoneFreeFrom_i, and its rows as zoneUpTo_i / zoneRate_i, once per row in order; and
  * for everywhere else the same without the number (restMode, shipping, freeShippingFrom, restUpTo,
  * restRate). The save action checks it all again (lib/shipping-rates.ts).
  */
 
-export type ZoneValue = { key: string; name: string; countries: string[]; shippingOre: number | null; freeShippingFromOre: number | null; rates: WeightBand[] };
+export type ZoneValue = { key: string; name: string; countries: string[]; regions: string[]; shippingOre: number | null; freeShippingFromOre: number | null; rates: WeightBand[] };
 type BandRow = { id: string; upTo: string; price: string };
-type Zone = { id: string; key: string; name: string; countries: string; mode: "flat" | "weight"; price: string; freeFrom: string; rows: BandRow[] };
+type Zone = { id: string; key: string; name: string; countries: string; regions: string[]; statesOpen: boolean; mode: "flat" | "weight"; price: string; freeFrom: string; rows: BandRow[] };
 
 let n = 0;
 const nid = () => `r${Date.now().toString(36)}${n++}`;
 const kroner = (ore: number | null | undefined) => (typeof ore === "number" ? String(ore / 100).replace(".", ",") : "");
 const kr = (ore: number) => `${new Intl.NumberFormat("nb-NO", { maximumFractionDigits: 2 }).format(ore / 100)} kr`;
 const rowsOf = (rates: WeightBand[]): BandRow[] => (rates.length ? rates.map((b) => ({ id: nid(), upTo: String(b.upToGrams), price: kroner(b.shippingOre) })) : [{ id: nid(), upTo: "", price: "" }]);
-const toZone = (z: ZoneValue): Zone => ({ id: nid(), key: z.key, name: z.name, countries: z.countries.join(", "), mode: z.rates.length ? "weight" : "flat", price: kroner(z.shippingOre), freeFrom: kroner(z.freeShippingFromOre), rows: rowsOf(z.rates) });
+const toZone = (z: ZoneValue): Zone => ({ id: nid(), key: z.key, name: z.name, countries: z.countries.join(", "), regions: z.regions, statesOpen: false, mode: z.rates.length ? "weight" : "flat", price: kroner(z.shippingOre), freeFrom: kroner(z.freeShippingFromOre), rows: rowsOf(z.rates) });
 
 /** The rows as typed, read for the summary line; anything not yet a weight and a price is left out. */
 function preview(rows: BandRow[]): WeightBand[] {
@@ -86,7 +91,44 @@ export default function ShippingEditor({ zones: saved, rest }: { zones: ZoneValu
   const [restMode, setRestMode] = useState<"flat" | "weight">(rest.rates.length ? "weight" : "flat");
   const [restRows, setRestRows] = useState<BandRow[]>(() => rowsOf(rest.rates));
   const set = (id: string, patch: Partial<Zone>) => setZones((all) => all.map((z) => (z.id === id ? { ...z, ...patch } : z)));
-  const add = () => setZones((all) => [...all, { id: nid(), key: "", name: "", countries: "", mode: "weight", price: "", freeFrom: "", rows: rowsOf([]) }]);
+  const add = () => setZones((all) => [...all, { id: nid(), key: "", name: "", countries: "", regions: [], statesOpen: false, mode: "weight", price: "", freeFrom: "", rows: rowsOf([]) }]);
+  const hasUS = (z: Zone) => z.countries.split(/[,\n;]/).some((c) => regionCountry(c) === "US");
+  /** "Hawaii, Alaska" and the zone(s) they are in, for a zone that has the whole USA. */
+  const leftOut = (z: Zone) => zones.filter((o) => o.id !== z.id && o.regions.length).map((o) => `${o.regions.map((r) => regionByKey(r)?.name ?? r).join(", ")} (in ${o.name || "another zone"})`);
+  const states = (z: Zone, i: number) => {
+    const taken = new Map(zones.filter((o) => o.id !== z.id).flatMap((o) => o.regions.map((r) => [r, o.name || "another zone"] as const)));
+    return (
+      <div className="flex flex-col gap-[8px]">
+        <button type="button" onClick={() => set(z.id, { statesOpen: !z.statesOpen })} aria-expanded={z.statesOpen} className={`self-start ${small} text-black underline underline-offset-4 hover:opacity-60`}>
+          {z.statesOpen ? "Hide the US states" : z.regions.length ? `US states: ${z.regions.map((r) => regionByKey(r)?.name ?? r).join(", ")} (change)` : "+ Single US states (e.g. Hawaii, Alaska)"}
+        </button>
+        {/* Ticked states are sent whether the list is open or not. */}
+        {!z.statesOpen && z.regions.map((r) => <input key={r} type="hidden" name={`zoneRegions_${i}`} value={r} />)}
+        {z.statesOpen && (
+          <fieldset className="m-0 flex flex-col gap-[8px] border-0 p-0">
+            <legend className={`${small} mb-[8px] text-black/50`}>Tick the states this zone&apos;s prices are for. They take these prices even if the USA is in another zone.</legend>
+            <div className="grid grid-cols-2 gap-x-[12px] gap-y-[2px] sm:grid-cols-3">
+              {US_STATES.map((st) => {
+                const key = `US-${st.code}`;
+                const elsewhere = taken.get(key);
+                return (
+                  <label key={key} className={`flex min-h-[36px] cursor-pointer items-center gap-[8px] ${elsewhere ? "text-black/35" : "text-black"}`} title={elsewhere ? `In ${elsewhere}` : undefined}>
+                    <input type="checkbox" name={`zoneRegions_${i}`} value={key} checked={z.regions.includes(key)} disabled={Boolean(elsewhere)} onChange={(e) => set(z.id, { regions: e.target.checked ? [...z.regions, key] : z.regions.filter((r) => r !== key) })} className="h-[18px] w-[18px] shrink-0 accent-black" />
+                    <span className="min-w-0 truncate">{st.name}{elsewhere ? ` · ${elsewhere}` : ""}</span>
+                  </label>
+                );
+              })}
+            </div>
+            {z.regions.length > 0 && (
+              <button type="button" onClick={() => set(z.id, { regions: [] })} className={`self-start ${small} text-black/50 underline hover:text-black`}>
+                Untick all
+              </button>
+            )}
+          </fieldset>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="flex flex-col gap-[24px] font-gotham text-paragraph text-black">
@@ -108,10 +150,13 @@ export default function ShippingEditor({ zones: saved, rest }: { zones: ZoneValu
             </label>
             <label className={`flex flex-1 flex-col gap-[6px] ${small}`}>
               Countries
-              <input name={`zoneCountries_${i}`} value={z.countries} onChange={(e) => set(z.id, { countries: e.target.value })} placeholder="e.g. Norway, or Sweden, Denmark, Finland" required className={field} />
+              <input name={`zoneCountries_${i}`} value={z.countries} onChange={(e) => set(z.id, { countries: e.target.value })} placeholder={z.regions.length ? "None: only the states below" : "e.g. Norway, or Sweden, Denmark, Finland"} required={z.regions.length === 0} className={field} />
               <span className="text-black/50">Separated by commas, in English. They are offered in the checkout.</span>
+              {hasUS(z) && leftOut(z).length > 0 && <span className="text-black" role="status">All of the USA except {leftOut(z).join("; ")}.</span>}
             </label>
           </div>
+          {/* Only where states make sense: a zone with the USA, one that has states, or a new one with no country yet. */}
+          {(hasUS(z) || z.regions.length > 0 || !z.countries.trim()) ? states(z, i) : null}
           <Mode name={`zoneMode_${i}`} value={z.mode} onChange={(mode) => set(z.id, { mode })} />
           {z.mode === "flat" ? (
             <label className={`flex flex-col gap-[6px] ${small} md:max-w-[220px]`}>

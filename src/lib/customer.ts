@@ -29,6 +29,8 @@ export type Customer = {
   postcode?: string;
   city?: string;
   country?: string;
+  /** The state, for an American address ("HI"). */
+  region?: string;
   measurements?: Measurement[];
   language?: string;
   createdAt?: string;

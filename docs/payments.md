@@ -98,6 +98,14 @@ with 25% VAT included in the listed price.
   costs the first row it fits under; heavier than the last row costs the last row. Its weight is the
   products' packed weights times their quantities, read on the server like the prices. The checkout
   sends the country as soon as it is chosen, so the shipping line follows.
+- **A zone can be single US states** (`src/lib/regions.ts`, pure and unit-tested): Hawaii and
+  Alaska can cost more than the rest of the USA. A state ticked in a zone takes that zone's prices
+  even when the USA is in another zone; "USA" and "United States" are the same country. For the USA
+  the checkout asks for the state, sends it with the country so the shipping line follows it, and the
+  server refuses a payment without a state, with a ZIP code that is not five digits, or with a
+  Hawaii or Alaska ZIP code under another state (or the other way round), so the cheaper state cannot
+  be chosen for a parcel to Honolulu. The state rides on the payment (`region`, `customer_region`)
+  and the order's address is written the American way ("Honolulu, HI 96815").
 - **A colour can cost something else** than its product (`src/lib/colour-prices.ts`). The server
   charges the chosen colour's own price when it has one, the made-to-measure extra on top; the shop
   shows the lowest as "from" until a colour is chosen.

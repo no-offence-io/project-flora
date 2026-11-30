@@ -5,14 +5,15 @@ import type { Category } from "@/lib/categories";
 
 /*
  * The list of categories, made to be obvious: one row each, with its English and its Norwegian
- * name, arrows to move it up or down (the shop lists them in this order), and a way to take it out.
+ * name, and a way to take it out. The shop and this list show them in alphabetical order, the ones
+ * under another in alphabetical order beneath it (lib/categories.ts sorts them), so there is no
+ * order to keep; a row added here sorts into place when the list is saved.
  * A category with products in it says how many and cannot be taken out until they are moved; that
  * is checked again on the server. Nothing changes in the shop until Save is pressed.
  *
  * A category can sit under another one ("Bags" under "+"): the "Under" choice on its row. It is then
- * shown indented beneath it, and its arrows move it among the others under the same one. A category
- * that has others under it stays at the top level (one level deep, no more), and its arrows move it
- * with everything under it.
+ * shown indented beneath it. A category that has others under it stays at the top level (one level
+ * deep, no more).
  *
  * It posts numbered fields in the order shown: catKey_i (the row), catParent_i (the row it is under),
  * catId_i, catEn_i, catNo_i; lib/categories.ts reads them.
@@ -33,29 +34,6 @@ export default function CategoryList({ categories, counts }: { categories: Categ
   const set = (key: string, patch: Partial<Row>) => setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const hasChildren = (key: string) => rows.some((r) => r.parent === key);
 
-  /** Moves a row past its neighbour at the same level; a top-level row takes the ones under it along. */
-  const move = (key: string, by: -1 | 1) =>
-    setRows((all) => {
-      const row = all.find((r) => r.key === key);
-      if (!row) return all;
-      if (row.parent) {
-        const siblings = all.filter((r) => r.parent === row.parent);
-        const at = siblings.findIndex((r) => r.key === key);
-        const other = siblings[at + by];
-        if (!other) return all;
-        const next = [...all];
-        const i = next.findIndex((r) => r.key === key);
-        const j = next.findIndex((r) => r.key === other.key);
-        [next[i], next[j]] = [next[j], next[i]];
-        return next;
-      }
-      const groups = all.filter((r) => !r.parent).map((t) => [t, ...all.filter((r) => r.parent === t.key)]);
-      const at = groups.findIndex((g) => g[0].key === key);
-      const to = at + by;
-      if (to < 0 || to >= groups.length) return all;
-      [groups[at], groups[to]] = [groups[to], groups[at]];
-      return groups.flat();
-    });
   /** Puts a row under another (at the end of those already there), or back at the top level (at the end of the list). */
   const placeUnder = (key: string, parent: string) =>
     setRows((all) => {
@@ -79,7 +57,6 @@ export default function CategoryList({ categories, counts }: { categories: Categ
   const remove = (key: string) => setRows((all) => grouped(all.filter((r) => r.key !== key).map((r) => (r.parent === key ? { ...r, parent: "" } : r))));
 
   const field = "w-full border border-black/20 bg-transparent p-[12px] font-gotham text-paragraph text-black outline-none placeholder:text-black/50 focus:border-black/60";
-  const arrow = "flex h-[36px] w-[36px] items-center justify-center border border-black/20 text-black transition-colors hover:border-black disabled:opacity-25 disabled:hover:border-black/20";
   const small = "text-[11px] leading-normal";
 
   return (
@@ -87,8 +64,6 @@ export default function CategoryList({ categories, counts }: { categories: Categ
       <input type="hidden" name="catCount" value={rows.length} />
       {rows.map((row, i) => {
         const products = row.id ? (counts[row.id] ?? 0) : 0;
-        const level = row.parent ? rows.filter((r) => r.parent === row.parent) : rows.filter((r) => !r.parent);
-        const at = level.findIndex((r) => r.key === row.key);
         const parents = rows.filter((r) => !r.parent && r.key !== row.key);
         const name = row.en || "this category";
         const children = hasChildren(row.key);
@@ -98,14 +73,6 @@ export default function CategoryList({ categories, counts }: { categories: Categ
             <input type="hidden" name={`catParent_${i}`} value={row.parent} />
             <input type="hidden" name={`catId_${i}`} value={row.id} />
             <div className="flex flex-col gap-[12px] md:flex-row md:items-end">
-              <div className="flex shrink-0 gap-[6px] md:flex-col">
-                <button type="button" onClick={() => move(row.key, -1)} disabled={at <= 0} aria-label={`Move ${name} up`} className={arrow}>
-                  ↑
-                </button>
-                <button type="button" onClick={() => move(row.key, 1)} disabled={at === level.length - 1} aria-label={`Move ${name} down`} className={arrow}>
-                  ↓
-                </button>
-              </div>
               <label className={`flex min-w-0 flex-1 flex-col gap-[6px] ${small} text-black`}>
                 English
                 <input name={`catEn_${i}`} value={row.en} onChange={(e) => set(row.key, { en: e.target.value })} required maxLength={40} placeholder={row.parent ? "e.g. Bags" : "e.g. Dresses"} className={field} />

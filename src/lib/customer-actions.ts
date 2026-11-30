@@ -63,7 +63,11 @@ export async function saveDetails(formData: FormData) {
   const parsed = details.safeParse({ ...values, phonePrefix: getCountryCode(String(formData.get("phonePrefixIso") ?? ""))?.dial ?? "" });
   if (!parsed.success) redirect("/account/details?error=1");
   await upsertCustomer(email);
-  await getWriteClient().patch(customerIdFor(email)).set(parsed.data).commit();
+  // The state is kept for an American address only (lib/regions.ts), and let go when the country changes.
+  const { regionKey } = await import("@/lib/regions");
+  const region = String(formData.get("region") ?? "").trim().toUpperCase();
+  const patch = getWriteClient().patch(customerIdFor(email)).set(parsed.data);
+  await (regionKey(parsed.data.country, region) ? patch.set({ region }) : patch.unset(["region"])).commit();
   revalidatePath("/account", "layout");
   redirect("/account/details?saved=1");
 }

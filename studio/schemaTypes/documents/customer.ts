@@ -21,6 +21,7 @@ export const customer = defineType({
     defineField({name: 'postcode', title: 'Postcode', type: 'string'}),
     defineField({name: 'city', title: 'City', type: 'string'}),
     defineField({name: 'country', title: 'Country', type: 'string'}),
+    defineField({name: 'region', title: 'State', type: 'string', description: 'For an American address: the state, e.g. HI.'}),
     defineField({
       name: 'measurements',
       title: 'Measurements (cm)',

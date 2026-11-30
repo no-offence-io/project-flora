@@ -9,9 +9,9 @@ import { deviceFrom, originLabel, type Visit } from "./visit-shared";
  * customer as typed, and where the visit came from. The same shape rides on a Stripe PaymentIntent
  * and sits in a Vipps payment document, so one order recorder serves both.
  */
-export function checkoutMetadata(input: { quote: CartQuote; lang: string; country?: string; customer?: Customer; visit?: Visit; userAgent: string | null; account?: { _id: string } | null }): Record<string, string> {
+export function checkoutMetadata(input: { quote: CartQuote; lang: string; country?: string; region?: string; customer?: Customer; visit?: Visit; userAgent: string | null; account?: { _id: string } | null }): Record<string, string> {
   const { customer, visit, account } = input;
-  const metadata = quoteToMetadata(input.quote, { lang: input.lang, country: input.country });
+  const metadata = quoteToMetadata(input.quote, { lang: input.lang, country: input.country, region: input.region });
   if (account) metadata.account = account._id;
   if (!customer) return metadata;
   metadata.customer_street = customer.street.slice(0, 200);
@@ -19,6 +19,7 @@ export function checkoutMetadata(input: { quote: CartQuote; lang: string; countr
   metadata.customer_postcode = customer.postcode;
   metadata.customer_city = customer.city;
   metadata.customer_country = customer.country;
+  if (input.region) metadata.customer_region = input.region;
   metadata.customer_first = customer.firstName;
   metadata.customer_last = customer.lastName;
   metadata.customer_prefix = customer.phonePrefix;
@@ -27,7 +28,8 @@ export function checkoutMetadata(input: { quote: CartQuote; lang: string; countr
   metadata.customer_email = customer.email;
   metadata.customer_name = `${customer.firstName} ${customer.lastName}`;
   metadata.customer_phone = `${customer.phonePrefix} ${customer.phone}`;
-  metadata.customer_address = [customer.street, customer.apartment, `${customer.postcode} ${customer.city}`, customer.country]
+  // An American address is written the American way: "Honolulu, HI 96815".
+  metadata.customer_address = [customer.street, customer.apartment, input.region ? `${customer.city}, ${input.region} ${customer.postcode}` : `${customer.postcode} ${customer.city}`, customer.country]
     .filter(Boolean)
     .join(", ")
     .slice(0, 500);

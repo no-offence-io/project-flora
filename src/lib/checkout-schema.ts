@@ -27,6 +27,8 @@ export const customerSchema = z.strictObject({
   firstName: z.string().trim().min(1).max(100),
   lastName: z.string().trim().min(1).max(100),
   country: z.string().trim().min(1).max(100),
+  /** The state, for a country that has them (lib/regions.ts), by its postal code ("HI"). Checked by the routes. */
+  region: z.string().trim().max(10).optional(),
   street: z.string().trim().min(1).max(200),
   apartment: z.string().trim().max(200).optional(),
   postcode: z.string().trim().min(1).max(20),
@@ -42,6 +44,8 @@ export const intentRequestSchema = z.strictObject({
   items: z.array(cartLineSchema).min(1).max(20),
   /** The shipping country, sent as soon as it is chosen so the shipping line can follow it. */
   country: z.string().trim().min(1).max(100).optional(),
+  /** Its state, sent with it for a country that has states, since shipping can differ by state. */
+  region: z.string().trim().max(10).optional(),
   /** A discount code as typed; the server decides what, if anything, it is worth. */
   discountCode: z.string().trim().max(40).optional(),
   /** Absent while the cart is being quoted; present when the customer confirms. */

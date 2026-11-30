@@ -1,6 +1,6 @@
 /*
- * The shop's product categories: what they are called in each language, how they are grouped, and in
- * which order the shop lists them. They are the owner's to add to, rename, group and reorder
+ * The shop's product categories: what they are called in each language and how they are grouped.
+ * They are listed in alphabetical order. They are the owner's to add to, rename and group
  * (Dashboard → Categories), kept on the settings document. Pure, so the rules are tested on their
  * own; no server code in here, so the shop's filter and the dashboard's editor both use it.
  *
@@ -36,7 +36,7 @@ const textIn = (name: unknown, lang: string): string => {
  * the ones under it. A parent that isn't there, is the category itself, or is itself under another
  * (which would be two levels) is dropped, and the category becomes top-level.
  */
-export function inShownOrder(list: Category[]): Category[] {
+export function inShownOrder(list: Category[], lang: "en" | "no" = "en"): Category[] {
   const byId = new Map(list.map((c) => [c.id, c]));
   const sound = list.map((c): Category => {
     const p = c.parent ? byId.get(c.parent) : undefined;
@@ -45,7 +45,20 @@ export function inShownOrder(list: Category[]): Category[] {
     const ok = p && p.id !== c.id && !above;
     return ok ? { id: c.id, en: c.en, no: c.no, parent: c.parent } : { id: c.id, en: c.en, no: c.no };
   });
-  return sound.filter((c) => !c.parent).flatMap((top) => [top, ...sound.filter((c) => c.parent === top.id)]);
+  const sorted = alphabetical(sound, lang);
+  return sorted.filter((c) => !c.parent).flatMap((top) => [top, ...sorted.filter((c) => c.parent === top.id)]);
+}
+
+/**
+ * Categories in alphabetical order by their name in a language (the English when there is no
+ * Norwegian), the way the owner asked for them everywhere. Names that start with a letter or a digit
+ * come first; one that starts with a sign ("+") comes after them. Sorting keeps the grouping, as
+ * each group is sorted on its own when inShownOrder puts the list together.
+ */
+export function alphabetical<T extends { en: string; no?: string }>(list: T[], lang: "en" | "no"): T[] {
+  const name = (c: T) => (lang === "no" && c.no ? c.no : c.en).trim();
+  const sign = (c: T) => (/^[\p{L}\p{N}]/u.test(name(c)) ? 0 : 1);
+  return [...list].sort((a, b) => sign(a) - sign(b) || name(a).localeCompare(name(b), lang === "no" ? "nb" : "en", { sensitivity: "base", numeric: true }));
 }
 
 /** From what the settings document holds. Nothing saved yet, or nothing usable, means the five the shop started with. */

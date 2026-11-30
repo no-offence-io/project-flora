@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Heading, Muted, Row, Tag, TextLink } from "@/components/admin/ui";
+import { Heading, Muted, Tag, TextLink } from "@/components/admin/ui";
+import ProductRowActions from "@/components/admin/product-row-actions";
 import { getText, type LocalizedString } from "@/lib/admin/localized";
 import { adminClient, kr } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
@@ -41,7 +42,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <div className="flex flex-col gap-[12px]">
           <Heading>Products</Heading>
           <Muted>
-            {everything.length} products. Tap one to edit it. <TextLink href="/admin/categories">Categories</TextLink>
+            {everything.length} products. Tap one to edit it, or copy one to start a new product from. <TextLink href="/admin/categories">Categories</TextLink>
           </Muted>
         </div>
       </div>
@@ -95,18 +96,24 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       ) : (
         <div className="flex flex-col gap-[12px]">
           {products.map((p) => (
-            <Row key={p._id} href={`/admin/products/${p._id}`}>
-              <span className="relative h-[56px] w-[44px] shrink-0 bg-[#f7f7f7]">{p.image && <Image src={p.image} alt="" fill sizes="44px" className="object-cover" />}</span>
-              <span className="min-w-0 flex-1 truncate">
-                {getText(p.name, "en") || "Untitled"} <span className="text-black/50">{categoriesOf(p).map((id) => labelFor(categories, id)).join(", ")}</span>
-              </span>
-              {p.visible === false && <Tag tone="muted">hidden</Tag>}
-              {p.vintage && <Tag>vintage</Tag>}
-              {p.compareAtPriceOre ? <Tag>sale</Tag> : null}
-              <span className="hidden text-[11px] text-black/50 md:inline">{p.trackStock === false ? "not counted" : soldOut(p) ? "sold out" : `${p.stock ?? 0} in stock`}</span>
-              <span className="w-[90px] text-right">{kr(p.priceOre)}</span>
-              <span className="hidden shrink-0 bg-black px-[10px] py-[5px] text-[11px] leading-normal text-white md:inline">Edit</span>
-            </Row>
+            // The row opens the product; Duplicate and Delete sit beside it, not inside the link.
+            <div key={p._id} className="flex flex-col border-[0.25px] border-black/25 font-gotham text-paragraph text-black md:flex-row md:items-center">
+              <Link href={`/admin/products/${p._id}`} className="flex min-w-0 flex-1 items-center gap-[12px] p-[12px] transition-colors hover:bg-[#fafbfc]">
+                <span className="relative h-[56px] w-[44px] shrink-0 bg-[#f7f7f7]">{p.image && <Image src={p.image} alt="" fill sizes="44px" className="object-cover" />}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  {getText(p.name, "en") || "Untitled"} <span className="text-black/50">{categoriesOf(p).map((id) => labelFor(categories, id)).join(", ")}</span>
+                </span>
+                {p.visible === false && <Tag tone="muted">hidden</Tag>}
+                {p.vintage && <Tag>vintage</Tag>}
+                {p.compareAtPriceOre ? <Tag>sale</Tag> : null}
+                <span className="hidden text-[11px] text-black/50 md:inline">{p.trackStock === false ? "not counted" : soldOut(p) ? "sold out" : `${p.stock ?? 0} in stock`}</span>
+                <span className="w-[90px] text-right">{kr(p.priceOre)}</span>
+                <span className="hidden shrink-0 bg-black px-[10px] py-[5px] text-[11px] leading-normal text-white md:inline">Edit</span>
+              </Link>
+              <div className="flex justify-end border-t border-black/10 px-[12px] py-[8px] md:border-t-0 md:py-0 md:pr-[12px] md:pl-0">
+                <ProductRowActions id={p._id} name={getText(p.name, "en") || "this product"} back={href({})} />
+              </div>
+            </div>
           ))}
         </div>
       )}

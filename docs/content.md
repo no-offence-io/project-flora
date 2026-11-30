@@ -101,8 +101,10 @@ address locks that person out at once.
   rename reaches every product at once. A product can be in several. A category can sit under a main
   one, one level deep ("Bags" under "+"); a product in it is found under the main one too, in the
   shop's filter, its search and the dashboard's product list. The Categories page adds, renames,
-  groups, reorders and removes them (one with products in it cannot be removed); the product editor
-  can add one on the spot. The shop lists them in that order and leaves out any that has no products.
+  groups and removes them (one with products in it cannot be removed); the product editor can add one
+  on the spot. Everywhere they are listed A to Z, the ones under a main category A to Z beneath it,
+  and a name of signs ("+") after the rest; the Norwegian shop sorts by the Norwegian names. The shop
+  leaves out any that has no products.
   A product's search words (`tags`) are never shown; the shop's search looks through them.
 - **The product editor stays short.** Photos are a gallery of small tiles (tap one for its Edit view,
   arrows to reorder, the first is the thumbnail), and each colour folds to one line until opened.
@@ -118,9 +120,15 @@ address locks that person out at once.
   while it says what the plain text says, so a description changed in the Studio, or a Norwegian
   translation added as plain text, is shown as it now reads. Links are limited to the web, email and
   the shop's own pages. How a piece is sold is two boxes to tick, standard sizes and tailored.
-  A colour can have its own price, and a product its packed weight for shipping.
-- **Shipping** has its own page: zones of countries, each with one price or rows by weight, and
-  everywhere else. It saves only the shipping fields, so it can never touch the shop's open switch.
+  A colour can have its own price, and a product its packed weight for shipping. Tailored is set
+  as the price made to measure (kept as what it adds, so a colour with its own price costs the same
+  amount more). Sizes are a list: several typed at once ("XS, S, M") become a row each, and letter
+  sizes are written in capitals. The details list adds, moves and removes rows. After every save the
+  form starts afresh from what was saved, so a row just added is never saved twice. Each photo has an
+  X to remove it without opening it. On the products list each row has Duplicate (a hidden copy with
+  its own web address, opened for editing) and Delete (asks first).
+- **Shipping** has its own page: zones of countries or single US states, each with one price or
+  rows by weight, and everywhere else. It saves only the shipping fields, so it can never touch the shop's open switch.
   It lists the products that have no weight yet, and so does Notifications.
 - **Products** can be sized three ways (`sizing` on the product): by the customer's measurements in
   centimetres, by a fixed list of sizes with stock per size, or not at all. Colours are sets of the

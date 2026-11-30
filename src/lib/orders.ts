@@ -29,7 +29,7 @@ type CartLine = { id: string; quantity: number; size?: string; colour?: string; 
  * already rejected by the schema. The rules for each line, stock and made to measure included, are
  * in cart-lines.ts.
  */
-export async function quoteCart(items: CartLine[], options: { country?: string; discountCode?: string; /** The customer's language, for anything said back to them. */ lang?: Lang } = {}): Promise<CartQuote | { error: string }> {
+export async function quoteCart(items: CartLine[], options: { country?: string; /** The state, for a country that has them; one that isn't its country's counts as none. */ region?: string; discountCode?: string; /** The customer's language, for anything said back to them. */ lang?: Lang } = {}): Promise<CartQuote | { error: string }> {
   const t = translator(options.lang ?? "en");
   const [products, rules] = await Promise.all([getCheckoutProducts(items.map((i) => i.id)), getShippingRules()]);
   const lines: QuotedLine[] = [];
@@ -62,7 +62,7 @@ export async function quoteCart(items: CartLine[], options: { country?: string; 
 
   // The parcel: each product's weight (packed) times how many, for shipping priced by weight.
   const grams = parcelGrams(items.map((item) => ({ grams: products.get(item.id)?.weightGrams ?? 0, quantity: item.quantity })));
-  return { lines, totals: computeTotals(lines, rules, { country: options.country, discount, grams }), discount, ...(discountError ? { discountError, discountProblem } : {}) };
+  return { lines, totals: computeTotals(lines, rules, { country: options.country, region: options.region, discount, grams }), discount, ...(discountError ? { discountError, discountProblem } : {}) };
 }
 
 export { quoteToMetadata, linesFromMetadata, type MetadataLine } from "./order-metadata";

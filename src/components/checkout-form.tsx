@@ -8,6 +8,8 @@ import type { CheckoutAccount } from "./checkout-client";
 import { COUNTRY_CODES } from "@/data/country-codes";
 import RolloverText from "./rollover-text";
 import type { Key } from "@/lib/i18n";
+import { useState } from "react";
+import { regionsOf } from "@/lib/regions";
 
 /** Countries with a translated name in the dictionary; any other is shown as written in Settings. */
 const TRANSLATED = new Set(["Norway", "Sweden", "Denmark", "Finland", "Germany", "United Kingdom"]);
@@ -22,6 +24,8 @@ function Field({
   required = true,
   defaultValue,
   className = "",
+  inputMode,
+  pattern,
 }: {
   id: string;
   label: string;
@@ -30,11 +34,13 @@ function Field({
   required?: boolean;
   defaultValue?: string;
   className?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+  pattern?: string;
 }) {
   return (
     <label htmlFor={id} className={`block min-w-0 ${className}`}>
       <span className="sr-only">{label}</span>
-      <input id={id} name={id} type={type} placeholder={label} autoComplete={autoComplete} required={required} defaultValue={defaultValue} className={`${FIELD} truncate`} />
+      <input id={id} name={id} type={type} placeholder={label} autoComplete={autoComplete} required={required} defaultValue={defaultValue} inputMode={inputMode} pattern={pattern} className={`${FIELD} truncate`} />
     </label>
   );
 }
@@ -48,6 +54,10 @@ export default function CheckoutForm({ id = "checkout-form", countries, account,
   const a = account ?? undefined;
   const prefixIso = a?.phonePrefix ? COUNTRY_CODES.find((c) => c.dial === a.phonePrefix)?.iso : undefined;
   const countryLabel = (c: string) => (TRANSLATED.has(c) ? t(`country.${c}` as Key) : c);
+  // A country with states (the USA) asks for the state too: shipping can cost more to some of them.
+  const [country, setCountry] = useState(a?.country && countries.includes(a.country) ? a.country : "");
+  const states = regionsOf(country);
+  const us = states.length > 0;
   return (
     <form id={id} noValidate={false} onSubmit={(e) => e.preventDefault()} className={`flex w-full flex-col gap-[24px] ${className}`}>
       {/* Guest is the default; signing in only fills things in and saves cards. */}
@@ -76,7 +86,7 @@ export default function CheckoutForm({ id = "checkout-form", countries, account,
 
       <label htmlFor="country" className="relative block">
         <span className="sr-only">{t("form.country")}</span>
-        <select id="country" name="country" defaultValue={a?.country && countries.includes(a.country) ? a.country : ""} required autoComplete="country-name" className={`${FIELD} appearance-none pr-[36px]`}>
+        <select id="country" name="country" value={country} onChange={(e) => setCountry(e.target.value)} required autoComplete="country-name" className={`${FIELD} appearance-none pr-[36px]`}>
           <option value="" disabled>
             {t("form.country")}
           </option>
@@ -94,7 +104,27 @@ export default function CheckoutForm({ id = "checkout-form", countries, account,
         <Field id="street" label={t("form.street")} autoComplete="address-line1" defaultValue={a?.street} className="flex-1" />
         <Field id="apartment" label={t("form.apartment")} autoComplete="address-line2" required={false} defaultValue={a?.apartment} className="flex-1" />
       </div>
-      <Field id="postcode" label={t("form.postcode")} autoComplete="postal-code" defaultValue={a?.postcode} />
+      {/* A country with states (the USA): the state sits beside the ZIP code. Keyed, so the postcode
+          box keeps what was typed when the state box comes or goes. */}
+      <div className="flex gap-[24px]">
+        {us && (
+          <label key="region" htmlFor="region" className="relative block min-w-0 flex-1">
+            <span className="sr-only">{t("form.state")}</span>
+            <select id="region" name="region" defaultValue={a?.region && states.some((r) => r.code === a.region) ? a.region : ""} required autoComplete="address-level1" className={`${FIELD} appearance-none truncate pr-[36px]`}>
+              <option value="" disabled>
+                {t("form.state")}
+              </option>
+              {states.map((r) => (
+                <option key={r.code} value={r.code}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+            <Chevron className="pointer-events-none absolute top-1/2 right-[12px] -translate-y-1/2" />
+          </label>
+        )}
+        <Field key="postcode" id="postcode" label={us ? "ZIP" : t("form.postcode")} autoComplete="postal-code" defaultValue={a?.postcode} className="flex-1" inputMode={us ? "numeric" : undefined} pattern={us ? "\\s*\\d{5}(-?\\d{4})?\\s*" : undefined} />
+      </div>
       <Field id="city" label={t("form.city")} autoComplete="address-level2" defaultValue={a?.city} />
 
       <div className="flex gap-[24px]">

@@ -18,7 +18,7 @@ export default async function CheckoutPage() {
   const [t, countries, customer] = await Promise.all([getT(), getShipsTo(), getCustomer()]);
   // Only what the form needs leaves the server — never the Stripe id or session details.
   const account = customer
-    ? { email: customer.email, firstName: customer.firstName, lastName: customer.lastName, phonePrefix: customer.phonePrefix, phone: customer.phone, street: customer.street, apartment: customer.apartment, postcode: customer.postcode, city: customer.city, country: customer.country }
+    ? { email: customer.email, firstName: customer.firstName, lastName: customer.lastName, phonePrefix: customer.phonePrefix, phone: customer.phone, street: customer.street, apartment: customer.apartment, postcode: customer.postcode, city: customer.city, country: customer.country, region: customer.region }
     : null;
   // The Vipps button is only drawn when this server can start a Vipps payment: keys present, and
   // never test keys on the live site. A button that can only fail is worse than none.

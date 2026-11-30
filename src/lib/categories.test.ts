@@ -12,7 +12,7 @@ describe("parseCategories", () => {
     expect(parseCategories([])).toEqual(DEFAULT_CATEGORIES);
   });
 
-  it("reads what was stored, in its order", () => {
+  it("reads what was stored, in alphabetical order", () => {
     expect(parseCategories([{ id: "Dresses", name: names("Dresses", "Kjoler") }, { id: "Tops", name: names("Tops", "Topper") }])).toEqual([{ id: "Dresses", en: "Dresses", no: "Kjoler" }, { id: "Tops", en: "Tops", no: "Topper" }]);
   });
 
@@ -22,7 +22,7 @@ describe("parseCategories", () => {
 
   it("survives a round trip through storage", () => {
     const list = [{ id: "Yoga-wear", en: "Yoga wear", no: "Yogatøy" }, { id: "Tops", en: "Tops", no: "Topper" }];
-    expect(parseCategories(toStored(list))).toEqual(list);
+    expect(parseCategories(toStored(list))).toEqual([list[1], list[0]]);
   });
 });
 
@@ -61,17 +61,18 @@ describe("checkCategories", () => {
   it("keeps ids when names change, so products follow a rename", () => {
     const list = rows();
     list[0] = { id: "Tops", en: "Tops & shirts", no: "Topper og skjorter" };
-    expect(ok(checkCategories(list, { Tops: 4 }, existing))[0]).toEqual({ id: "Tops", en: "Tops & shirts", no: "Topper og skjorter" });
+    expect(ok(checkCategories(list, { Tops: 4 }, existing)).find((c) => c.id === "Tops")).toEqual({ id: "Tops", en: "Tops & shirts", no: "Topper og skjorter" });
   });
 
-  it("keeps the order it is given", () => {
+  it("puts them in alphabetical order, whatever order they come in", () => {
     const list = rows().reverse();
-    expect(ok(checkCategories(list, {}, existing)).map((c) => c.id)).toEqual(["Accessories", "Sets", "Pants", "Skirts", "Tops"]);
+    expect(ok(checkCategories(list, {}, existing)).map((c) => c.id)).toEqual(["Accessories", "Pants", "Sets", "Skirts", "Tops"]);
+    expect(ok(checkCategories(rows(), {}, existing)).map((c) => c.id)).toEqual(["Accessories", "Pants", "Sets", "Skirts", "Tops"]);
   });
 
   it("gives a new category an id of its own", () => {
     const out = ok(checkCategories([...rows(), { id: "", en: "Dresses", no: "Kjoler" }], {}, existing));
-    expect(out.at(-1)).toEqual({ id: "Dresses", en: "Dresses", no: "Kjoler" });
+    expect(out.find((c) => c.en === "Dresses")).toEqual({ id: "Dresses", en: "Dresses", no: "Kjoler" });
     // One named like an existing id does not take that id over.
     expect(ok(checkCategories([{ id: "Tops", en: "Shirts", no: "Skjorter" }, { id: "", en: "Tops", no: "Topper" }], {}, existing)).map((c) => c.id)).toEqual(["Tops", "Tops-2"]);
   });
@@ -98,7 +99,7 @@ describe("checkCategories", () => {
     const without = rows().filter((c) => c.id !== "Skirts");
     expect(err(checkCategories(without, { Skirts: 3 }, existing))).toBe('3 products are still in "Skirts". Move them to another category before removing it.');
     expect(err(checkCategories(without, { Skirts: 1 }, existing))).toBe('One product is still in "Skirts". Move it to another category before removing it.');
-    expect(ok(checkCategories(without, { Skirts: 0, Tops: 5 }, existing)).map((c) => c.id)).toEqual(["Tops", "Pants", "Sets", "Accessories"]);
+    expect(ok(checkCategories(without, { Skirts: 0, Tops: 5 }, existing)).map((c) => c.id)).toEqual(["Accessories", "Pants", "Sets", "Tops"]);
   });
 
   it("needs at least one, and not too many", () => {
@@ -205,6 +206,20 @@ describe("sub-categories", () => {
 
   it("makes sub-categories top-level when the one above them is taken out", () => {
     const rows = [{ key: "Tops", id: "Tops", en: "Tops", no: "Topper" }, { key: "Bags", id: "Bags", en: "Bags", no: "Vesker", parentKey: "plus" }];
-    expect(ok(checkCategories(rows, {}, list))).toEqual([{ id: "Tops", en: "Tops", no: "Topper" }, { id: "Bags", en: "Bags", no: "Vesker" }]);
+    expect(ok(checkCategories(rows, {}, list))).toEqual([{ id: "Bags", en: "Bags", no: "Vesker" }, { id: "Tops", en: "Tops", no: "Topper" }]);
+  });
+
+  it("lists them A to Z, the ones under another A to Z beneath it, and a name of signs after the rest", () => {
+    // The owner's own list, as she had it on 2026-11-30.
+    const hers = [
+      { id: "Tops", en: "Tops", no: "Topper" }, { id: "Skirts", en: "Skirts", no: "Skjørt" }, { id: "Pants", en: "Pants", no: "Bukser" }, { id: "Sets", en: "Sets", no: "Sett" },
+      plus, { id: "Jewelry", en: "Jewelry", no: "Smykker", parent: "plus" }, { id: "Bags", en: "Bags", no: "Vesker", parent: "plus" }, { id: "Patterns", en: "Patterns", no: "Mønstre", parent: "plus" }, { id: "All", en: "All", no: "Alle" },
+    ];
+    expect(inShownOrder(hers).map((c) => c.en)).toEqual(["All", "Pants", "Sets", "Skirts", "Tops", "+", "Bags", "Jewelry", "Patterns"]);
+    // The Norwegian shop sorts by the Norwegian names, Æ Ø Å last as in Norwegian.
+    expect(inShownOrder(hers, "no").map((c) => c.no)).toEqual(["Alle", "Bukser", "Sett", "Skjørt", "Topper", "+", "Mønstre", "Smykker", "Vesker"]);
+    expect(inShownOrder([{ id: "a", en: "Ærmer", no: "Ærmer" }, { id: "b", en: "Øko", no: "Øko" }, { id: "c", en: "Zz", no: "Zz" }], "no").map((c) => c.id)).toEqual(["c", "a", "b"]);
+    // Upper or lower case makes no difference; numbers count as numbers.
+    expect(inShownOrder([{ id: "b", en: "bags", no: "" }, { id: "a", en: "Accessories", no: "" }, { id: "10", en: "Size 10", no: "" }, { id: "9", en: "Size 9", no: "" }]).map((c) => c.id)).toEqual(["a", "b", "9", "10"]);
   });
 });

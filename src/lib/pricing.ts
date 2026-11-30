@@ -1,4 +1,5 @@
 import type { Totals } from "./money";
+import { regionKey, sameCountry } from "./regions";
 import { bandPrice, type WeightBand } from "./shipping-rates";
 
 /**
@@ -13,8 +14,12 @@ import { bandPrice, type WeightBand } from "./shipping-rates";
 export const CURRENCY = "nok" as const;
 export const VAT_RATE = 0.25;
 
-/** `rates`: prices by the parcel's weight (lib/shipping-rates.ts); none means `shippingOre` for every parcel. */
-export type ShippingZone = { name: string; countries: string[]; shippingOre: number; freeShippingFromOre: number | null; rates?: WeightBand[] };
+/**
+ * `rates`: prices by the parcel's weight (lib/shipping-rates.ts); none means `shippingOre` for every parcel.
+ * `regions`: single states ("US-HI", lib/regions.ts). A state in a zone takes that zone's prices even
+ * when its whole country is in another zone, so "the USA" and "Hawaii and Alaska" can be two zones.
+ */
+export type ShippingZone = { name: string; countries: string[]; regions?: string[]; shippingOre: number; freeShippingFromOre: number | null; rates?: WeightBand[] };
 export type ShippingRules = {
   /** The flat price for countries in no zone. */
   shippingOre: number;
@@ -30,18 +35,23 @@ export const DEFAULT_RULES: ShippingRules = { shippingOre: 8_900, freeShippingFr
 /** A discount as validated by the server — see src/lib/discounts.ts for the checks that produce it. */
 export type AppliedDiscount = { code: string; kind: "percent" | "amount" | "shipping"; value: number; freeShipping: boolean };
 
-const norm = (s: string) => s.trim().toLowerCase();
+/** The zone a country, or a state of it, ships under: the state's own zone first, then the country's, else none (everywhere else). */
+export function zoneFor(rules: ShippingRules, country?: string | null, region?: string | null): ShippingZone | undefined {
+  if (!country) return undefined;
+  const key = regionKey(country, region);
+  return (key ? rules.zones.find((z) => (z.regions ?? []).includes(key)) : undefined) ?? rules.zones.find((z) => z.countries.some((c) => sameCountry(c, country)));
+}
 
-/** The price and threshold that apply to a country (its zone's, or the ones for everywhere else) for a parcel of this weight. */
-export function shippingFor(rules: ShippingRules, country?: string | null, grams = 0): { shippingOre: number; freeShippingFromOre: number | null } {
-  const zone = country ? rules.zones.find((z) => z.countries.some((c) => norm(c) === norm(country))) : undefined;
+/** The price and threshold that apply to a country or its state (its zone's, or the ones for everywhere else) for a parcel of this weight. */
+export function shippingFor(rules: ShippingRules, country?: string | null, grams = 0, region?: string | null): { shippingOre: number; freeShippingFromOre: number | null } {
+  const zone = zoneFor(rules, country, region);
   return zone ? { shippingOre: bandPrice(zone.rates ?? [], grams, zone.shippingOre), freeShippingFromOre: zone.freeShippingFromOre } : { shippingOre: bandPrice(rules.rates ?? [], grams, rules.shippingOre), freeShippingFromOre: rules.freeShippingFromOre };
 }
 
 export function computeTotals(
   lines: { unitPriceOre: number; quantity: number }[],
   rules: ShippingRules = DEFAULT_RULES,
-  options: { country?: string | null; discount?: AppliedDiscount | null; /** The parcel's weight, for shipping priced by weight. */ grams?: number } = {},
+  options: { country?: string | null; /** The state, for a country that has them ("HI"). */ region?: string | null; discount?: AppliedDiscount | null; /** The parcel's weight, for shipping priced by weight. */ grams?: number } = {},
 ): Totals {
   const subtotalOre = lines.reduce((sum, line) => sum + line.unitPriceOre * line.quantity, 0);
 
@@ -52,7 +62,7 @@ export function computeTotals(
   discountOre = Math.min(discountOre, subtotalOre);
   const discounted = subtotalOre - discountOre;
 
-  const zone = shippingFor(rules, options.country, options.grams ?? 0);
+  const zone = shippingFor(rules, options.country, options.grams ?? 0, options.region);
   const free =
     discounted === 0 ||
     Boolean(discount?.freeShipping || discount?.kind === "shipping") ||

@@ -10,7 +10,7 @@ export const METADATA_SITE = "flora";
 /** `t`: made to measure instead of a standard size, so no stock is counted down for it. */
 export type MetadataLine = { id: string; qty: number; p: number; s?: string; c?: string; t?: 1 };
 
-export function quoteToMetadata(quote: { lines: QuotedLine[]; totals: { discountOre: number }; discount: { code: string; docId: string; holdKey?: string } | null }, extra: { lang: string; country?: string }): Record<string, string> {
+export function quoteToMetadata(quote: { lines: QuotedLine[]; totals: { discountOre: number }; discount: { code: string; docId: string; holdKey?: string } | null }, extra: { lang: string; country?: string; region?: string }): Record<string, string> {
   const metadata: Record<string, string> = {
     site: METADATA_SITE,
     lang: extra.lang,
@@ -20,6 +20,7 @@ export function quoteToMetadata(quote: { lines: QuotedLine[]; totals: { discount
     if (l.measurements?.length) metadata[`m_${i}`] = l.measurements.map((m) => `${m.label}=${m.value}`).join(";").slice(0, 500);
   });
   if (extra.country) metadata.country = extra.country;
+  if (extra.region) metadata.region = extra.region;
   if (quote.discount) {
     metadata.discount = quote.discount.code;
     metadata.discount_doc = quote.discount.docId;

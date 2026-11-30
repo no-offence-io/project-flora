@@ -1,4 +1,5 @@
 import "server-only";
+import { ALL_REGION_KEYS } from "./regions";
 import { parseTransform, type MediaTransform } from "./media-transform";
 import { parseVintageCard, type VintageCardSetting } from "./vintage-card-shared";
 import { defineQuery } from "next-sanity";
@@ -167,7 +168,7 @@ type RawRules = {
   shippingOre?: number | null;
   freeShippingFromOre?: number | null;
   shippingRates?: unknown;
-  shippingZones?: { name?: string | null; countries?: string[] | null; shippingOre?: number | null; freeShippingFromOre?: number | null; rates?: unknown }[] | null;
+  shippingZones?: { name?: string | null; countries?: string[] | null; regions?: string[] | null; shippingOre?: number | null; freeShippingFromOre?: number | null; rates?: unknown }[] | null;
   shipsTo?: string[] | null;
 };
 
@@ -178,8 +179,9 @@ export async function getShippingRules(): Promise<ShippingRules> {
     freeShippingFromOre: s?.freeShippingFromOre ?? DEFAULT_RULES.freeShippingFromOre,
     rates: cleanBands(s?.shippingRates),
     zones: (s?.shippingZones ?? [])
-      .filter((z) => z && typeof z.shippingOre === "number" && (z.countries ?? []).length > 0)
-      .map((z) => ({ name: z.name ?? "", countries: (z.countries ?? []).map((c) => c.trim()).filter(Boolean), shippingOre: z.shippingOre!, freeShippingFromOre: z.freeShippingFromOre ?? null, rates: cleanBands(z.rates) })),
+      // A zone holds countries, single states (lib/regions.ts), or both.
+      .filter((z) => z && typeof z.shippingOre === "number" && ((z.countries ?? []).length > 0 || (z.regions ?? []).length > 0))
+      .map((z) => ({ name: z.name ?? "", countries: (z.countries ?? []).map((c) => c.trim()).filter(Boolean), regions: (z.regions ?? []).filter((r) => ALL_REGION_KEYS.has(r)), shippingOre: z.shippingOre!, freeShippingFromOre: z.freeShippingFromOre ?? null, rates: cleanBands(z.rates) })),
     shipsTo: (s?.shipsTo ?? []).map((c) => c.trim()).filter(Boolean),
   };
 }

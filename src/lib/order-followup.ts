@@ -36,7 +36,7 @@ export async function afterOrderCreated(order: RecordedOrder, m: Record<string, 
       const existing = await client.getDocument<{ measurements?: unknown[] }>(customerIdFor(email));
       await upsertCustomer(email, {
         firstName: m.customer_first, lastName: m.customer_last, phonePrefix: m.customer_prefix, phone: m.customer_phone_only,
-        street: m.customer_street, apartment: m.customer_apartment, postcode: m.customer_postcode, city: m.customer_city, country: m.customer_country,
+        street: m.customer_street, apartment: m.customer_apartment, postcode: m.customer_postcode, city: m.customer_city, country: m.customer_country, region: m.customer_region,
         language: order.language,
         ...(firstMeasured && !(existing?.measurements ?? []).length ? { measurements: firstMeasured.measurements.map((x, i) => ({ ...x, _key: `m${i}`, _type: "measurement" })) as never } : {}),
       });
