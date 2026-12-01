@@ -23,7 +23,7 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
   const client = adminClient();
   const [s, unweighed] = await Promise.all([
     client.fetch<Stored | null>(`*[_id == "siteSettings"][0]{ shippingOre, freeShippingFromOre, shippingRates, shippingZones, shipsTo }`),
-    client.fetch<{ _id: string; name?: LocalizedString }[]>(`*[_type == "product" && visible != false && !(_id in path("drafts.**")) && !(coalesce(weightGrams, 0) > 0)] | order(name[_key == "en"][0].value asc){ _id, name }`),
+    client.fetch<{ _id: string; name?: LocalizedString }[]>(`*[_type == "product" && visible != false && !(_id in path("drafts.**")) && digital != true && !(coalesce(weightGrams, 0) > 0)] | order(name[_key == "en"][0].value asc){ _id, name }`),
   ]);
   const zones = (s?.shippingZones ?? []).map((z) => ({ key: z._key, name: z.name ?? "", countries: z.countries ?? [], regions: z.regions ?? [], shippingOre: z.shippingOre ?? null, freeShippingFromOre: z.freeShippingFromOre ?? null, rates: cleanBands(z.rates) }));
   const rest = { shippingOre: s?.shippingOre ?? null, freeShippingFromOre: s?.freeShippingFromOre ?? null, rates: cleanBands(s?.shippingRates) };

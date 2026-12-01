@@ -39,7 +39,7 @@ export function cartItemFromProduct(product: Product, quantity = 1, options: Lin
     measurements: options.measurements ?? [],
     quantity,
     // Display only (the server prices the order): the colour's own price when it has one, and made to measure on a sized product carries its extra.
-    unitPriceOre: priceFor(product, options.colour) + (product.sizing === "sizes" && product.tailored && !options.size && (options.measurements?.length ?? 0) > 0 ? product.tailoredExtraOre : 0),
+    unitPriceOre: priceFor(product, options.colour, options.size) + (product.sizing === "sizes" && product.tailored && !options.size && (options.measurements?.length ?? 0) > 0 ? product.tailoredExtraOre : 0),
     image: product.images[0],
     href: `/shop/${product.slug}`,
   };

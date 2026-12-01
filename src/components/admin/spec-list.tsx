@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { getText, type LocalizedString } from "@/lib/admin/localized";
-import { Bilingual, Checkbox } from "@/components/admin/ui";
+import { Bilingual, Checkbox, Labelled, QUIET_NORWEGIAN } from "@/components/admin/ui";
+import GrowingText from "@/components/admin/growing-text";
 
 /*
  * The rows of the details list under a product's price (material, fit, care…), as many as wanted:
@@ -55,7 +56,17 @@ export default function SpecList({ saved }: { saved: SavedSpec[] }) {
           </div>
           <input type="hidden" name={`specKey_${i}`} value={spec?._key ?? ""} />
           <Bilingual quietNorwegian name={`specLabel_${i}`} label="Label" en={getText(spec?.label, "en")} no={getText(spec?.label, "no")} />
-          <Bilingual quietNorwegian name={`specValue_${i}`} label="Value" en={getText(spec?.value, "en")} no={getText(spec?.value, "no")} />
+          {/* The value grows to show all of a long text. */}
+          <div className="flex min-w-0 flex-col gap-[12px] md:flex-row md:gap-[24px]">
+            <Labelled label="Value" className="flex-1">
+              <GrowingText name={`specValue_${i}.en`} defaultValue={getText(spec?.value, "en")} />
+            </Labelled>
+            <div className={QUIET_NORWEGIAN}>
+              <Labelled label="Value, Norsk">
+                <GrowingText name={`specValue_${i}.no`} defaultValue={getText(spec?.value, "no")} placeholder="Leave empty to show the English" />
+              </Labelled>
+            </div>
+          </div>
           <div className="flex flex-col gap-[12px] md:flex-row md:flex-wrap md:gap-x-[24px]">
             <Checkbox name={`specEmphasis_${i}`} label="Highlight" defaultChecked={spec?.emphasis ?? false} />
             <Checkbox name={`specExpandable_${i}`} label="Collapsible on mobile" defaultChecked={spec?.expandable ?? false} />

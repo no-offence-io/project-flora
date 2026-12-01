@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { adminClient, kronerToOre } from "@/lib/admin/sanity";
+import { priceFor } from "@/lib/colour-prices";
 import { requireAdmin } from "@/lib/admin/session";
 import { ORDER_STATUSES } from "@/lib/order-status";
 import { refundVippsPayment, VippsError } from "@/lib/vipps";
@@ -23,7 +24,7 @@ export async function setOrderStatus(formData: FormData) {
 
 const LINE_SLOTS = 6;
 
-type Product = { _id: string; name?: string; priceOre?: number; sizing?: string };
+type Product = { _id: string; name?: string; priceOre?: number; sizing?: string; sizes?: { label?: string; priceOre?: number | null }[] | null };
 
 /**
  * An order Ida adds herself: a PR gift, a sale at a market, a dress paid for by Vipps in person.
@@ -39,7 +40,7 @@ export async function createManualOrder(formData: FormData) {
   if (!name) redirect("/admin/orders/new?error=" + encodeURIComponent("Add the person's name."));
 
   const client = adminClient();
-  const products = await client.fetch<Product[]>(`*[_type == "product" && !(_id in path("drafts.**"))]{ _id, "name": name[_key == "en"][0].value, priceOre, sizing }`);
+  const products = await client.fetch<Product[]>(`*[_type == "product" && !(_id in path("drafts.**"))]{ _id, "name": name[_key == "en"][0].value, priceOre, sizing, "sizes": sizes[]{ label, priceOre } }`);
   const byId = new Map(products.map((p) => [p._id, p]));
 
   const lines: { productId?: string; name: string; quantity: number; unitPriceOre: number; size?: string }[] = [];
@@ -50,9 +51,10 @@ export async function createManualOrder(formData: FormData) {
     if (!p && !custom) continue;
     const quantity = Math.min(Math.max(parseInt(text(`qty_${i}`, 3), 10) || 1, 1), 99);
     const typed = kronerToOre(formData.get(`price_${i}`));
-    // A gift costs nothing unless she types a price; a sale defaults to the shop price.
-    const unitPriceOre = Math.max(0, typed ?? (kind === "pr" ? 0 : (p?.priceOre ?? 0)));
     const size = text(`size_${i}`, 20) || undefined;
+    // A gift costs nothing unless she types a price; a sale defaults to the shop price, the size's own when it has one.
+    const shopPrice = p ? priceFor({ priceOre: p.priceOre ?? 0, colors: [], sizing: p.sizing ?? undefined, sizes: (p.sizes ?? []).filter((z) => z?.label).map((z) => ({ label: z.label!, priceOre: z.priceOre })) }, null, size) : 0;
+    const unitPriceOre = Math.max(0, typed ?? (kind === "pr" ? 0 : shopPrice));
     lines.push({ ...(p ? { productId: p._id } : {}), name: p?.name ?? custom, quantity, unitPriceOre, ...(size ? { size } : {}) });
   }
   if (!lines.length) redirect("/admin/orders/new?error=" + encodeURIComponent("Add at least one product."));
@@ -125,7 +127,7 @@ export async function resendConfirmation(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!id.startsWith(ORDER_PREFIX)) throw new Error("Invalid order");
   const o = await adminClient().fetch<StoredOrder | null>(
-    `*[_id == $id][0]{ orderNumber, language, demo, customer, subtotalOre, shippingOre, discountOre, discountCode, vatIncludedOre, totalOre, items[]{ name, quantity, unitPriceOre, size, colour, measurements, "image": product->images[0].asset->url } }`,
+    `*[_id == $id][0]{ orderNumber, language, demo, customer, subtotalOre, shippingOre, discountOre, discountCode, vatIncludedOre, totalOre, items[]{ name, quantity, unitPriceOre, size, colour, measurements, "image": coalesce(image, product->images[0].asset->url) } }`,
     { id },
   );
   // Declared with an explicit type, so the checker knows nothing runs after a call to it.

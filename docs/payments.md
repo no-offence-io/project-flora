@@ -106,6 +106,13 @@ with 25% VAT included in the listed price.
   Hawaii or Alaska ZIP code under another state (or the other way round), so the cheaper state cannot
   be chosen for a parcel to Honolulu. The state rides on the payment (`region`, `customer_region`)
   and the order's address is written the American way ("Honolulu, HI 96815").
+- **A size can cost something else too** (the A6 notebook 450 kr, the A5 550). A size's or a
+  colour's own price moves the price by how much it differs from the product's, and with both, both
+  differences count (`priceFor` in `src/lib/colour-prices.ts`, shared by the shop and the checkout;
+  `quoteLine` in `src/lib/cart-lines.ts` charges it). Made to measure takes no size, so no size price.
+- **A digital product** (a pattern sent as a file, `digital` on the product) has no weight: in a mixed
+  order the parcel is weighed without it, and an order of nothing but digital products pays no
+  shipping (`noParcel` in `computeTotals`). The file itself is not sent by the shop.
 - **A colour can cost something else** than its product (`src/lib/colour-prices.ts`). The server
   charges the chosen colour's own price when it has one, the made-to-measure extra on top; the shop
   shows the lowest as "from" until a colour is chosen.

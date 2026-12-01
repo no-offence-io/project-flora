@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { FormWorking } from "@/components/busy";
 import { pendingUploads, uploadsInFlight } from "@/lib/admin/upload-client";
@@ -94,8 +94,24 @@ export default function SafeForm({ action, also = {}, children, className, id }:
     }
   };
 
+  // Return in a one-line field. Left to the browser, it "presses" the first submit button in the form,
+  // which on a product page is Make a GIF, not Save: the GIF was made, the page came back, and what
+  // had been typed since the last save was gone. Here Return means Save (the form's own action), and
+  // never one of the other buttons. A field that handles Return itself (a size, a tag) has already
+  // stopped it by then; typing in another script's input method (composing) is left alone.
+  const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+    if (event.key !== "Enter" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement) || ["checkbox", "radio", "button", "submit", "reset", "file", "image", "color", "range"].includes(field.type)) return;
+    event.preventDefault();
+    const save = event.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]:not([name="_do"]):not([disabled])');
+    if (!save) return;
+    if (typeof event.currentTarget.requestSubmit === "function") event.currentTarget.requestSubmit(save);
+    else save.click();
+  };
+
   return (
-    <form id={id} className={className} onSubmit={onSubmit} aria-busy={working}>
+    <form id={id} className={className} onSubmit={onSubmit} onKeyDown={onKeyDown} aria-busy={working}>
       <FormWorking.Provider value={working}>{children}</FormWorking.Provider>
       {/* On <body>, not in the form: night mode puts a filter on the dashboard's wrapper, and a filter pins
           "fixed" to that wrapper instead of the screen. Here the message is at the top of the screen wherever

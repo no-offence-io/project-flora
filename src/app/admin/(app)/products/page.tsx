@@ -6,7 +6,7 @@ import { getText, type LocalizedString } from "@/lib/admin/localized";
 import { adminClient, kr } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
 import { categoriesOf, foundUnder, labelFor, parseCategories } from "@/lib/categories";
-import ShowMore, { parseShow } from "@/components/admin/show-more";
+import ShowMore, { PAGE, parseShow } from "@/components/admin/show-more";
 
 type Row_ = { _id: string; name?: LocalizedString; category?: string; categories?: string[] | null; tags?: string[] | null; priceOre?: number; compareAtPriceOre?: number; stock?: number; trackStock?: boolean; visible?: boolean; vintage?: boolean; image?: string };
 
@@ -97,7 +97,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <div className="flex flex-col gap-[12px]">
           {products.map((p) => (
             // The row opens the product; Duplicate and Delete sit beside it, not inside the link.
-            <div key={p._id} className="flex flex-col border-[0.25px] border-black/25 font-gotham text-paragraph text-black md:flex-row md:items-center">
+            <div key={p._id} className="flex flex-col border-[0.25px] border-black/25 font-gotham text-paragraph text-black lg:flex-row lg:items-center">
               <Link href={`/admin/products/${p._id}`} className="flex min-w-0 flex-1 items-center gap-[12px] p-[12px] transition-colors hover:bg-[#fafbfc]">
                 <span className="relative h-[56px] w-[44px] shrink-0 bg-[#f7f7f7]">{p.image && <Image src={p.image} alt="" fill sizes="44px" className="object-cover" />}</span>
                 <span className="min-w-0 flex-1 truncate">
@@ -110,8 +110,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                 <span className="w-[90px] text-right">{kr(p.priceOre)}</span>
                 <span className="hidden shrink-0 bg-black px-[10px] py-[5px] text-[11px] leading-normal text-white md:inline">Edit</span>
               </Link>
-              <div className="flex justify-end border-t border-black/10 px-[12px] py-[8px] md:border-t-0 md:py-0 md:pr-[12px] md:pl-0">
-                <ProductRowActions id={p._id} name={getText(p.name, "en") || "this product"} back={href({})} />
+              <div className="flex justify-end border-t border-black/10 px-[12px] py-[8px] lg:border-t-0 lg:py-0 lg:pr-[12px] lg:pl-0">
+                <ProductRowActions id={p._id} name={getText(p.name, "en") || "this product"} back={href({ rows: rows > PAGE ? String(rows) : undefined })} visible={p.visible !== false} />
               </div>
             </div>
           ))}

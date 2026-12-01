@@ -39,7 +39,9 @@ export type ProductDoc = {
   tailoredExtraOre?: number;
   trackStock?: boolean;
   weightGrams?: number | null;
-  sizes?: { _key: string; label?: string; stock?: number }[];
+  /** Nothing to send (a pattern as a file): no weight, no shipping. */
+  digital?: boolean;
+  sizes?: { _key: string; label?: string; stock?: number; priceOre?: number | null }[];
   gif?: string | null;
   gifSources?: string[];
   vintage?: boolean;
@@ -52,7 +54,7 @@ export type ProductDoc = {
 export const PRODUCT_ADMIN_PROJECTION = `{
   ...,
   "images": images[]{ _key, asset, alt, scale, x, y, "url": asset->url },
-  "sizes": sizes[]{ _key, label, stock },
+  "sizes": sizes[]{ _key, label, stock, priceOre },
   "gif": gif.asset->url,
   "gifSources": array::compact([images[0].asset->url] + colors[].image.asset->url),
   "colors": colors[]{ _key, name, hex, priceOre, photoKeys, "image": select(defined(image.asset) => { "_ref": image.asset._ref, "url": image.asset->url, "alt": image.alt, "scale": image.scale, "x": image.x, "y": image.y }) },
@@ -153,9 +155,15 @@ export default function ProductForm({ product, categories }: { product: ProductD
                   <Muted className="text-[11px]">Each size has its own stock, under Sizing.</Muted>
                 </ShowWhen>
               </ShowWhen>
-              <Labelled label="Weight (grams), packed" hint="For shipping prices by weight (Dashboard → Shipping). Weigh it in its packaging; a good guess is fine.">
-                <Input name="weight" inputMode="numeric" defaultValue={p?.weightGrams ? String(p.weightGrams) : ""} placeholder="e.g. 450" pattern="[\d\s]*[gG]?\s*" title="Whole grams, e.g. 450" className="md:max-w-[220px]" />
-              </Labelled>
+              <Checkbox name="digital" label="Digital product (e.g. a pattern sent as a file): no weight and no shipping" defaultChecked={p?.digital === true} />
+              <ShowWhen field="digital" values={["off"]} initial={p?.digital !== true} disable>
+                <Labelled label="Weight (grams), packed" hint="For shipping prices by weight (Dashboard → Shipping). Weigh it in its packaging; a good guess is fine.">
+                  <Input name="weight" inputMode="numeric" defaultValue={p?.weightGrams ? String(p.weightGrams) : ""} placeholder="e.g. 450" pattern="[\d\s]*[gG]?\s*" title="Whole grams, e.g. 450" className="md:max-w-[220px]" />
+                </Labelled>
+              </ShowWhen>
+              <ShowWhen field="digital" values={["on"]} initial={p?.digital === true}>
+                <Muted className="text-[11px]">No weight is needed. An order with only digital products pays no shipping; with other things in it, the parcel is weighed without it.</Muted>
+              </ShowWhen>
               <Checkbox name="visible" label="Show in the shop" defaultChecked={p ? p.visible !== false : true} />
             </div>
           </Card>
@@ -239,7 +247,7 @@ export default function ProductForm({ product, categories }: { product: ProductD
                 </Labelled>
               </ShowWhen>
               <ShowWhen field="sizing" values={["sizes", "both"]} initial={sized}>
-                <SizeList saved={p?.sizes ?? []} counted={counted} />
+                <SizeList saved={p?.sizes ?? []} counted={counted} productPriceOre={p?.priceOre ?? null} />
               </ShowWhen>
             </div>
           </Card>

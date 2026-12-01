@@ -12,19 +12,23 @@ import { isTailoredWord, SIZE_LABEL, splitSizes, tidySize } from "@/lib/admin/si
  * takes one out (nothing changes in the shop until the product is saved), and the arrows set the
  * order the shop shows them in.
  *
- * It posts what the save action has always read: sizeCount, and per row i sizeKey_i, sizeLabel_i and
- * sizeStock_i. The action checks the names again and splits any commas the same way.
+ * A size can have a price of its own (the A5 notebook dearer than the A6); empty is the product's
+ * price. The shop then shows the price of the size chosen.
+ *
+ * It posts what the save action has always read: sizeCount, and per row i sizeKey_i, sizeLabel_i,
+ * sizeStock_i and sizePrice_i. The action checks the names again and splits any commas the same way.
  */
 
-export type SavedSize = { _key: string; label?: string; stock?: number };
-type Row = { id: string; key: string; label: string; stock: string };
+export type SavedSize = { _key: string; label?: string; stock?: number; priceOre?: number | null };
+type Row = { id: string; key: string; label: string; stock: string; price: string };
+const kroner = (ore?: number | null) => (typeof ore === "number" && ore > 0 ? String(ore / 100).replace(".", ",") : "");
 
 let n = 0;
 const nid = () => `size${Date.now().toString(36)}${n++}`;
-const blank = (): Row => ({ id: nid(), key: "", label: "", stock: "0" });
+const blank = (): Row => ({ id: nid(), key: "", label: "", stock: "0", price: "" });
 
-export default function SizeList({ saved, counted }: { saved: SavedSize[]; /** Stock is counted, so each size shows its stock. */ counted: boolean }) {
-  const [rows, setRows] = useState<Row[]>(() => (saved.length ? saved.map((s) => ({ id: s._key || nid(), key: s._key, label: s.label ?? "", stock: String(s.stock ?? 0) })) : [blank()]));
+export default function SizeList({ saved, counted, productPriceOre }: { saved: SavedSize[]; /** Stock is counted, so each size shows its stock. */ counted: boolean; /** The product's price as saved, shown as what an empty size price means. */ productPriceOre: number | null }) {
+  const [rows, setRows] = useState<Row[]>(() => (saved.length ? saved.map((s) => ({ id: s._key || nid(), key: s._key, label: s.label ?? "", stock: String(s.stock ?? 0), price: kroner(s.priceOre) })) : [blank()]));
   const set = (id: string, patch: Partial<Row>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   // A comma typed or pasted: the row keeps the first size, and the others follow as rows of their own.
   const typeLabel = (row: Row, value: string) => {
@@ -70,7 +74,7 @@ export default function SizeList({ saved, counted }: { saved: SavedSize[]; /** S
   return (
     <div className="flex flex-col gap-[12px]">
       <input type="hidden" name="sizeCount" value={rows.length} />
-      <span className={`${small} text-black/50`}>One size per row. Type several with commas (XS, S, M, L) and they get a row each. Empty rows are left out.</span>
+      <span className={`${small} text-black/50`}>One size per row. Type several with commas (XS, S, M, L) and they get a row each. Empty rows are left out. A size that costs something else than the product gets its own price; leave the price empty for the product&apos;s.</span>
       {rows.map((r, i) => {
         const label = tidySize(r.label);
         const twice = label && seen.has(label.toLowerCase());
@@ -78,13 +82,16 @@ export default function SizeList({ saved, counted }: { saved: SavedSize[]; /** S
         const problem = !label ? null : isTailoredWord(label) ? "Tailored is the tick above, not a size. This row is left out." : twice ? `${label} is already above. One of them is left out.` : !SIZE_LABEL.test(label) ? "Letters, numbers, space and . / - only, up to 20." : null;
         return (
           <div key={r.id} className="flex min-w-0 flex-col gap-[4px]">
-            <div className="flex min-w-0 items-end gap-[8px]">
+            <div className="flex min-w-0 flex-wrap items-end gap-[8px]">
               <input type="hidden" name={`sizeKey_${i}`} value={r.key} />
               <Labelled label={`Size ${i + 1}`} className="min-w-[90px] flex-1">
                 <Input name={`sizeLabel_${i}`} data-row={r.id} value={r.label} onChange={(e) => typeLabel(r, e.target.value)} onKeyDown={onKey(r)} enterKeyHint="next" onBlur={() => set(r.id, { label: tidySize(r.label) })} placeholder={i === 0 ? "e.g. S, or XS, S, M, L" : "e.g. M"} autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
               </Labelled>
+              <Labelled label="Price (kr)" className="w-[100px]">
+                <Input name={`sizePrice_${i}`} inputMode="decimal" value={r.price} onChange={(e) => set(r.id, { price: e.target.value })} placeholder={productPriceOre ? kroner(productPriceOre) : "Same"} pattern="\s*(\d[\d\s]*([.,]\d{1,2})?)?\s*" aria-label={`Price for size ${label || i + 1}, in kroner; empty for the product's price`} title="An amount in kroner, e.g. 450, or empty for the product's price" />
+              </Labelled>
               <ShowWhen field="trackStock" values={["on"]} initial={counted}>
-                <Labelled label="In stock" className="w-[90px]">
+                <Labelled label="In stock" className="w-[80px]">
                   <Input name={`sizeStock_${i}`} type="number" min={0} step={1} value={r.stock} onChange={(e) => set(r.id, { stock: e.target.value })} />
                 </Labelled>
               </ShowWhen>

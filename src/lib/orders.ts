@@ -60,9 +60,12 @@ export async function quoteCart(items: CartLine[], options: { country?: string; 
     }
   }
 
-  // The parcel: each product's weight (packed) times how many, for shipping priced by weight.
-  const grams = parcelGrams(items.map((item) => ({ grams: products.get(item.id)?.weightGrams ?? 0, quantity: item.quantity })));
-  return { lines, totals: computeTotals(lines, rules, { country: options.country, region: options.region, discount, grams }), discount, ...(discountError ? { discountError, discountProblem } : {}) };
+  // The parcel: each product's weight (packed) times how many, for shipping priced by weight. A
+  // digital product (a pattern sent as a file) weighs nothing and needs no parcel; an order of
+  // nothing but those has no shipping at all.
+  const sent = items.filter((item) => !products.get(item.id)?.digital);
+  const grams = parcelGrams(sent.map((item) => ({ grams: products.get(item.id)?.weightGrams ?? 0, quantity: item.quantity })));
+  return { lines, totals: computeTotals(lines, rules, { country: options.country, region: options.region, discount, grams, noParcel: sent.length === 0 }), discount, ...(discountError ? { discountError, discountProblem } : {}) };
 }
 
 export { quoteToMetadata, linesFromMetadata, type MetadataLine } from "./order-metadata";

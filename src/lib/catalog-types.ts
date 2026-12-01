@@ -34,7 +34,7 @@ export function toImage(raw: { src?: string | null; alt?: string | null; scale?:
 
 export type Sizing = "measurements" | "sizes" | "none";
 export type VintageLayout = "card" | "plain";
-export type ProductSize = { label: string; stock: number };
+export type ProductSize = { label: string; stock: number; /** What this size costs when that is not what the product costs (øre). */ priceOre?: number };
 
 export type Product = {
   slug: string;

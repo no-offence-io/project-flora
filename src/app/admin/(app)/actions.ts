@@ -137,9 +137,11 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
   const tailoredTyped = formData.get("tailoredPrice");
   const tailoredPriceOre = tailoredTyped === null ? undefined : kronerToOre(tailoredTyped);
   const tailoredExtraOre = !tailored ? 0 : tailoredTyped === null ? (kronerToOre(formData.get("tailoredExtra")) ?? 0) : tailoredPriceOre === undefined ? 0 : tailoredPriceOre - (priceOre ?? 0);
-  // Packed, in grams, for shipping priced by weight; empty is "not set".
-  const weightTyped = String(formData.get("weight") ?? "").trim();
-  const weightGrams = gramsFrom(weightTyped);
+  // Digital (a pattern sent as a file): nothing to weigh and nothing to ship.
+  const digital = formData.get("digital") === "on";
+  // Packed, in grams, for shipping priced by weight; empty, or 0, is "not set". A digital product has none.
+  const weightTyped = digital ? "" : String(formData.get("weight") ?? "").trim();
+  const weightGrams = /^0+\s*g?$/i.test(weightTyped) ? null : gramsFrom(weightTyped);
 
   if (!name.some((v) => v._key === "en")) fail("An English name is needed.");
   if (!slug) fail("A web address is needed.");
@@ -208,6 +210,7 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
     tailoredExtraOre,
     trackStock,
     weightGrams: weightGrams ?? null,
+    digital,
     vintage: formData.get("vintage") === "on",
     vintageLayout: formData.get("vintageLayout") === "plain" ? "plain" : "card",
     visible: formData.get("visible") === "on",
@@ -215,18 +218,23 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
 
   // Sizes, one per row in the order shown. Several typed in one box ("xs, s, m") become one each, and
   // Tailored typed as a size is left out: it is the tick above. A size twice is kept once.
-  const sizes: { _key: string; _type: "size"; label: string; stock: number }[] = [];
+  const sizes: { _key: string; _type: "size"; label: string; stock: number; priceOre?: number }[] = [];
   for (let i = 0; i < Math.min(Number(formData.get("sizeCount")) || 0, 60); i++) {
     if (formData.get(`sizeRemove_${i}`) === "on") continue;
     const labels = splitSizes(String(formData.get(`sizeLabel_${i}`) ?? "")).filter((l) => !isTailoredWord(l));
     const sizeStockRaw = formData.get(`sizeStock_${i}`);
     const sizeStock = sizeStockRaw === null || String(sizeStockRaw).trim() === "" ? 0 : Number(sizeStockRaw);
+    // Its own price, when it costs something else than the product; empty, or the product's price, is none.
+    const sizePriceTyped = String(formData.get(`sizePrice_${i}`) ?? "").trim();
+    // Kroner with at most two decimals ("450", "1 250", "450,50"); "1.250" is not taken for 1,25 kr.
+    const sizePriceOre = sizePriceTyped && /^\d+([.,]\d{1,2})?$/.test(sizePriceTyped.replace(/\s/g, "")) ? kronerToOre(sizePriceTyped) : undefined;
     labels.forEach((label, j) => {
+      if (sizePriceTyped && (sizePriceOre === undefined || sizePriceOre <= 0)) fail(`The price for size ${label} should be an amount in kroner, e.g. 450 (not "${sizePriceTyped}"). Leave it empty for the product's price.`);
       if (!SIZE_LABEL.test(label)) fail(`Size "${label}" may only use letters, numbers, space, . / - (up to 20).`);
       if (!Number.isInteger(sizeStock) || sizeStock < 0) fail(`Stock for size ${label} must be a whole number, 0 or more.`);
       if (sizes.some((z) => z.label.toLowerCase() === label.toLowerCase())) return;
       const key = j === 0 ? String(formData.get(`sizeKey_${i}`) ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) : "";
-      sizes.push({ _key: key || `z${Date.now().toString(36)}${i}${j}`, _type: "size", label, stock: sizeStock });
+      sizes.push({ _key: key || `z${Date.now().toString(36)}${i}${j}`, _type: "size", label, stock: sizeStock, ...(sizePriceOre !== undefined && sizePriceOre !== priceOre ? { priceOre: sizePriceOre } : {}) });
     });
   }
   if (sizing === "sizes" && sizes.length === 0) fail("Add at least one size, or choose another way of sizing.");
@@ -304,7 +312,8 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
       _key: specKey || `s${Date.now().toString(36)}${i}`,
       _type: "spec",
       label,
-      value: fresh(readLocalizedString(formData, `specValue_${i}`), stored?.value),
+      // One line: the shop shows a value on a line of its own.
+      value: fresh(readLocalizedString(formData, `specValue_${i}`).map((v) => ({ ...v, value: (v.value ?? "").replace(/\s*[\r\n]+\s*/g, " ") })), stored?.value),
       emphasis: formData.get(`specEmphasis_${i}`) === "on",
       expandable: formData.get(`specExpandable_${i}`) === "on",
       hideOnMobile: formData.get(`specHideOnMobile_${i}`) === "on",
@@ -323,12 +332,57 @@ export async function deleteProduct(formData: FormData) {
   await requireAdmin();
   const id = String(formData.get("id") ?? "");
   if (!id || id.startsWith("drafts.")) return;
+  const client = adminClient();
+  const back = backToProducts(formData);
+  const refuse = (message: string): never => redirect(`${back}${back.includes("?") ? "&" : "?"}error=${encodeURIComponent(message)}`);
   // A product only. The orders it was in keep their own copy of its name, price and photo.
-  const kind = await adminClient().fetch<string | null>(`*[_id == $id][0]._type`, { id });
-  if (kind === "product") await adminClient().transaction().delete(id).delete(`drafts.${id}`).commit();
+  const product = await client.fetch<{ _type: string; image?: string | null } | null>(`*[_id == $id][0]{ _type, "image": images[0].asset->url }`, { id });
+  if (product?._type !== "product") return redirect(back);
+  // An order's line points at the product it sold. Orders recorded before 2026-12-01 point at it
+  // firmly, and Sanity will not delete a document something points at firmly, so a product that had
+  // ever been bought could not be deleted. Those pointers are loosened first (the line keeps its name,
+  // price and photo either way); anything other than an order pointing at it is said, not touched.
+  // Drafts and versions too (a draft order holds its pointers as firmly as a published one).
+  const pointing = await client.fetch<{ _id: string; _type: string; items?: { _key?: string; image?: string | null; product?: { _ref?: string; _weak?: boolean } }[] }[]>(`*[references($id)]{ _id, _type, items[]{ _key, image, product } }`, { id }, { perspective: "raw" });
+  // Orders that point at it loosely already (recorded since 2026-12-01) are found the same way:
+  // references() matches weak pointers too, so each line of theirs gets the photo below as well.
+  const others = pointing.filter((d) => d._type !== "order");
+  if (others.length) refuse(`This product is still used by ${others.length === 1 ? `a ${others[0]._type}` : `${others.length} other documents`} (${others.slice(0, 3).map((d) => d._id).join(", ")}). Nothing was deleted.`);
+  try {
+    let tx = client.transaction();
+    for (const order of pointing) {
+      const lines = (order.items ?? []).filter((l) => l._key && l.product?._ref === id);
+      // Each line: a loose pointer, and the product's photo kept on the line itself, since a pointer
+      // to a deleted product shows nothing.
+      const set: Record<string, unknown> = {};
+      for (const l of lines) {
+        if (!l.product?._weak) set[`items[_key=="${l._key}"].product._weak`] = true;
+        if (!l.image && product.image) set[`items[_key=="${l._key}"].image`] = product.image;
+      }
+      if (Object.keys(set).length) tx = tx.patch(order._id, (p) => p.set(set));
+    }
+    await tx.delete(id).delete(`drafts.${id}`).commit();
+  } catch (err) {
+    console.error("[deleteProduct]", id, err);
+    refuse("The product could not be deleted just now. Nothing was changed; try again in a moment.");
+  }
   revalidatePath("/admin");
   revalidatePath("/admin/products");
-  redirect(backToProducts(formData));
+  redirect(back);
+}
+
+/** Show a product in the shop, or hide it, straight from the products list. */
+export async function setProductVisible(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const back = backToProducts(formData);
+  const show = String(formData.get("_do") ?? "") === "show";
+  if (id && !id.startsWith("drafts.") && (await adminClient().fetch<string | null>(`*[_id == $id][0]._type`, { id })) === "product") {
+    await adminClient().patch(id).set({ visible: show }).commit();
+  }
+  revalidatePath("/admin");
+  revalidatePath("/admin/products");
+  redirect(`${back}${back.includes("?") ? "&" : "?"}saved=1`);
 }
 
 /** Where a button on the products list goes back to: the list as it was (its filters), never anywhere else. */

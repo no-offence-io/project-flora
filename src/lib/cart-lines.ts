@@ -23,7 +23,8 @@ const shortOf = (t: Translate, name: string, available: number, size?: string) =
  * Colour: a product with colours needs one of them (by its English name); with a single colour,
  * that one is taken. A product without colours ignores whatever colour is sent. A colour with a
  * price of its own is charged at that price in place of the product's; the made-to-measure extra
- * goes on top of whichever applies.
+ * goes on top of whichever applies. A size with a price of its own moves the price by how much it
+ * differs from the product's (lib/colour-prices.ts); made to measure takes no size, so no size price.
  *
  * The client's price is never consulted. Whatever it sent that doesn't belong to the chosen way of
  * sizing is dropped rather than carried into the order.
@@ -52,7 +53,9 @@ export function quoteLine(product: LineProduct, item: LineRequest, t: Translate 
       const size = product.sizes.find((s) => s.label === item.size);
       if (!size) return { error: t("err.chooseSize", { name: product.name }) };
       if (counted && item.quantity > size.stock) return { error: tooMany(size.stock, size.label) };
-      return { line: { ...base, unitPriceOre: priceOre, size: size.label } };
+      // A size with its own price moves the price by how much that differs from the product's.
+      const ownSize = colourPriceOre(size.priceOre);
+      return { line: { ...base, unitPriceOre: Math.max(0, priceOre + (ownSize === undefined ? 0 : ownSize - product.priceOre)), size: size.label } };
     }
     if (product.tailored && hasMeasurements) {
       return { line: { ...base, unitPriceOre: priceOre + product.tailoredExtraOre, measurements: item.measurements, tailored: true } };

@@ -79,8 +79,9 @@ export const order = defineType({
           type: 'object',
           name: 'orderItem',
           fields: [
-            defineField({name: 'product', type: 'reference', to: [{type: 'product'}]}),
+            defineField({name: 'product', type: 'reference', weak: true, to: [{type: 'product'}], description: 'Loose, so the product can be deleted later; the line keeps its own name and price.'}),
             defineField({name: 'name', type: 'string'}),
+            defineField({name: 'image', title: 'Photo', description: "The product's photo when it was bought, kept for the order.", type: 'url'}),
             defineField({name: 'quantity', type: 'number'}),
             defineField({name: 'unitPriceOre', title: 'Unit price (øre)', type: 'number'}),
             defineField({name: 'size', title: 'Size', type: 'string'}),

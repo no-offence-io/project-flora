@@ -133,7 +133,9 @@ export async function recordPaidOrder(payment: PaidPayment): Promise<RecordedOrd
     items: lines.map((l, i) => ({
       _key: `line-${i}`,
       _type: "orderItem",
-      ...(products[l.id] ? { product: { _type: "reference", _ref: products[l.id]._id } } : {}),
+      // Weak: a product that has been bought can still be deleted later; the line keeps its own name, price and photo.
+      ...(products[l.id] ? { product: { _type: "reference", _ref: products[l.id]._id, _weak: true } } : {}),
+      ...(products[l.id]?.image ? { image: products[l.id].image } : {}),
       name: recordedLines[i].name,
       quantity: l.qty,
       unitPriceOre: l.p,

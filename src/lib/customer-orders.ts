@@ -17,7 +17,7 @@ export type CustomerOrder = {
 };
 
 const FIELDS = `_id, orderNumber, status, orderedAt, trackingNumber, totalOre, subtotalOre, shippingOre, discountOre, vatIncludedOre, "address": customer.address,
-  "items": items[]{ name, quantity, unitPriceOre, size, colour, "image": product->images[0].asset->url, "measurements": coalesce(measurements[]{ label, value }, []) }`;
+  "items": items[]{ name, quantity, unitPriceOre, size, colour, "image": coalesce(image, product->images[0].asset->url), "measurements": coalesce(measurements[]{ label, value }, []) }`;
 
 /** Only ever called with the signed-in session's email — never an email from a request. */
 export async function ordersFor(email: string): Promise<CustomerOrder[]> {

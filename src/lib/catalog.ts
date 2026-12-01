@@ -30,7 +30,7 @@ const L = (field: string) => `coalesce(${field}[_key == $lang][0].value, ${field
 const IMG = (field: string) => `{ "src": ${field}.asset->url, "alt": ${L(`${field}.alt`)}, "scale": ${field}.scale, "x": ${field}.x, "y": ${field}.y }`;
 
 const PRODUCT_FIELDS = `
-  "slug": slug.current, category, categories, tags, "name": name[_key == "en"][0].value, priceOre, compareAtPriceOre, stock, sizing, "sizes": sizes[]{ label, stock }, tailored, tailoredExtraOre, trackStock, vintage, vintageLayout, "gif": gif.asset->url,
+  "slug": slug.current, category, categories, tags, "name": name[_key == "en"][0].value, priceOre, compareAtPriceOre, stock, sizing, "sizes": sizes[]{ label, stock, priceOre }, tailored, tailoredExtraOre, trackStock, vintage, vintageLayout, "gif": gif.asset->url,
   "description": ${L("description")},
   "descriptionRichLang": descriptionRich[_key == $lang][0].value,
   "descriptionRichEn": descriptionRich[_key == "en"][0].value,
@@ -47,7 +47,7 @@ type RawImage = { key?: string | null; src?: string | null; alt?: string | null;
 type RawProduct = {
   slug: string; category?: string | null; categories?: (string | null)[] | null; tags?: (string | null)[] | null; name?: string | null; priceOre?: number | null; compareAtPriceOre?: number | null; stock?: number | null;
   descriptionRichLang?: unknown; descriptionRichEn?: unknown;
-  sizing?: string | null; sizes?: { label?: string | null; stock?: number | null }[] | null; tailored?: boolean | null; tailoredExtraOre?: number | null; trackStock?: boolean | null; vintage?: boolean | null; vintageLayout?: string | null; gif?: string | null;
+  sizing?: string | null; sizes?: { label?: string | null; stock?: number | null; priceOre?: number | null }[] | null; tailored?: boolean | null; tailoredExtraOre?: number | null; trackStock?: boolean | null; vintage?: boolean | null; vintageLayout?: string | null; gif?: string | null;
   description?: string | null;
   colors?: { hex?: string | null; priceOre?: number | null; id?: string | null; name?: string | null; image?: RawImage | null; photoKeys?: (string | null)[] | null }[] | null;
   images?: RawImage[] | null;
@@ -68,7 +68,7 @@ function toProduct(raw: RawProduct): Product {
     compareAtPriceOre: raw.compareAtPriceOre ?? undefined,
     stock: raw.stock ?? 0,
     sizing: raw.sizing === "sizes" || raw.sizing === "none" ? raw.sizing : "measurements",
-    sizes: (raw.sizes ?? []).filter((s) => s?.label).map((s) => ({ label: s.label!, stock: s.stock ?? 0 })),
+    sizes: (raw.sizes ?? []).filter((s) => s?.label).map((s) => ({ label: s.label!, stock: s.stock ?? 0, ...(colourPriceOre(s.priceOre) ? { priceOre: colourPriceOre(s.priceOre) } : {}) })),
     tailored: raw.sizing === "sizes" && raw.tailored === true,
     trackStock: raw.trackStock !== false,
     tailoredExtraOre: raw.sizing === "sizes" && raw.tailored === true ? extraOre(raw.tailoredExtraOre) : 0,
@@ -117,7 +117,7 @@ export async function getProduct(slug: string): Promise<Product | null> {
  * For pricing a cart: straight from the API, never the CDN, so a stock or price change in the
  * editor is what the next checkout sees. English is fine here; only numbers are used.
  */
-export type CheckoutProduct = { name: string; priceOre: number; stock: number; sizing: Sizing; sizes: ProductSize[]; tailored: boolean; tailoredExtraOre: number; trackStock: boolean; colours: string[]; colourPrices: Record<string, number>; /** Packed, in grams; 0 when not set. */ weightGrams: number };
+export type CheckoutProduct = { name: string; priceOre: number; stock: number; sizing: Sizing; sizes: ProductSize[]; tailored: boolean; tailoredExtraOre: number; trackStock: boolean; colours: string[]; colourPrices: Record<string, number>; /** Packed, in grams; 0 when not set. */ weightGrams: number; /** Nothing to send (a pattern as a file): no weight, no parcel. */ digital: boolean };
 
 /** The made-to-measure extra as stored: whole øre, never negative; anything else counts as none. */
 const extraOre = (v: number | null | undefined) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : 0);
@@ -140,8 +140,8 @@ function colourPricesOf(colours: { name: string; priceOre?: number | null }[]): 
 export async function getCheckoutProducts(slugs: string[]): Promise<Map<string, CheckoutProduct>> {
   const rows = await client
     .withConfig({ useCdn: false })
-    .fetch<{ slug: string; name: string | null; priceOre: number | null; stock: number | null; sizing?: string | null; sizes?: { label?: string | null; stock?: number | null }[] | null; tailored?: boolean | null; tailoredExtraOre?: number | null; trackStock?: boolean | null; weightGrams?: number | null; colours?: ({ name?: string | null; priceOre?: number | null } | null)[] | null }[]>(
-      `*[_type == "product" && visible != false && slug.current in $slugs]{ "slug": slug.current, "name": name[_key == "en"][0].value, priceOre, stock, sizing, "sizes": sizes[]{ label, stock }, tailored, tailoredExtraOre, trackStock, weightGrams, "colours": colors[defined(hex)]{ "name": name[_key == "en"][0].value, priceOre } }`,
+    .fetch<{ slug: string; name: string | null; priceOre: number | null; stock: number | null; sizing?: string | null; sizes?: { label?: string | null; stock?: number | null; priceOre?: number | null }[] | null; tailored?: boolean | null; tailoredExtraOre?: number | null; trackStock?: boolean | null; weightGrams?: number | null; digital?: boolean | null; colours?: ({ name?: string | null; priceOre?: number | null } | null)[] | null }[]>(
+      `*[_type == "product" && visible != false && slug.current in $slugs]{ "slug": slug.current, "name": name[_key == "en"][0].value, priceOre, stock, sizing, "sizes": sizes[]{ label, stock, priceOre }, tailored, tailoredExtraOre, trackStock, weightGrams, digital, "colours": colors[defined(hex)]{ "name": name[_key == "en"][0].value, priceOre } }`,
       { slugs },
     );
   return new Map(
@@ -152,13 +152,14 @@ export async function getCheckoutProducts(slugs: string[]): Promise<Map<string, 
         priceOre: r.priceOre ?? 0,
         stock: r.stock ?? 0,
         sizing: (r.sizing === "sizes" || r.sizing === "none" ? r.sizing : "measurements") as Sizing,
-        sizes: (r.sizes ?? []).filter((s) => s?.label).map((s) => ({ label: s.label!, stock: s.stock ?? 0 })),
+        sizes: (r.sizes ?? []).filter((s) => s?.label).map((s) => ({ label: s.label!, stock: s.stock ?? 0, ...(colourPriceOre(s.priceOre) ? { priceOre: colourPriceOre(s.priceOre) } : {}) })),
         tailored: r.sizing === "sizes" && r.tailored === true,
         trackStock: r.trackStock !== false,
         tailoredExtraOre: r.sizing === "sizes" && r.tailored === true ? extraOre(r.tailoredExtraOre) : 0,
         colours: namedColours(r.colours).map((c) => c.name),
         colourPrices: colourPricesOf(namedColours(r.colours)),
-        weightGrams: gramsOf(r.weightGrams),
+        weightGrams: r.digital === true ? 0 : gramsOf(r.weightGrams),
+        digital: r.digital === true,
       },
     ]),
   );

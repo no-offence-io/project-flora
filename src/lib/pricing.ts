@@ -51,7 +51,7 @@ export function shippingFor(rules: ShippingRules, country?: string | null, grams
 export function computeTotals(
   lines: { unitPriceOre: number; quantity: number }[],
   rules: ShippingRules = DEFAULT_RULES,
-  options: { country?: string | null; /** The state, for a country that has them ("HI"). */ region?: string | null; discount?: AppliedDiscount | null; /** The parcel's weight, for shipping priced by weight. */ grams?: number } = {},
+  options: { country?: string | null; /** The state, for a country that has them ("HI"). */ region?: string | null; discount?: AppliedDiscount | null; /** The parcel's weight, for shipping priced by weight. */ grams?: number; /** Nothing in the order is sent (only digital products): no shipping at all. */ noParcel?: boolean } = {},
 ): Totals {
   const subtotalOre = lines.reduce((sum, line) => sum + line.unitPriceOre * line.quantity, 0);
 
@@ -64,6 +64,7 @@ export function computeTotals(
 
   const zone = shippingFor(rules, options.country, options.grams ?? 0, options.region);
   const free =
+    options.noParcel === true ||
     discounted === 0 ||
     Boolean(discount?.freeShipping || discount?.kind === "shipping") ||
     (zone.freeShippingFromOre !== null && discounted >= zone.freeShippingFromOre);

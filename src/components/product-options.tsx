@@ -10,14 +10,14 @@ import ProductSpecs from "./product-specs";
 import { isSoldOut, type Product, type ProductSpec } from "@/lib/catalog-types";
 import type { SizingSettings } from "@/lib/catalog";
 import { useT } from "@/components/i18n-provider";
-import { useColourChoice } from "./product-colour";
+import { TAILORED, useColourChoice } from "./product-colour";
+import { rangeFor, sizesVary } from "@/lib/colour-prices";
 import { formatNok } from "@/lib/money";
 
 const FIELD = "w-full border border-black/20 bg-transparent p-[12px] font-gotham text-paragraph text-black outline-none placeholder:text-black/50 focus:border-black/60";
 const CM = /^\d{1,3}([.,]\d)?$/;
 
-/** The "size" picked when the customer chooses Tailored instead of a standard size. */
-const TAILORED = "\u0000tailored";
+
 
 /** Saving to the cart is instant; this short pause lets the press register. */
 const ADD_PAUSE = 450;
@@ -36,7 +36,11 @@ const ADD_PAUSE = 450;
 export default function ProductOptions({ product, sizing, specs = [], className = "" }: { product: Product; sizing: SizingSettings; specs?: ProductSpec[]; className?: string }) {
   const { add } = useCart();
   const t = useT();
-  const [size, setSize] = useState<string | null>(null);
+  // The size: shared with the price when the page provides the shared choice, since a size can cost something else.
+  const sharedChoice = useColourChoice();
+  const [ownSize, setOwnSize] = useState<string | null>(null);
+  const size = sharedChoice ? sharedChoice.size : ownSize;
+  const setSize = (next: string | null) => (sharedChoice ? sharedChoice.setSize(next) : setOwnSize(next));
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState<"idle" | "pending" | "done">("idle");
@@ -47,6 +51,7 @@ export default function ProductOptions({ product, sizing, specs = [], className 
   const commit = useRef<(() => void) | null>(null);
   const soldOut = isSoldOut(product);
   const tailoredChosen = product.tailored && size === TAILORED;
+  const sizesDiffer = sizesVary(product);
   const measured = (product.sizing === "measurements" || tailoredChosen) && !soldOut;
   // Colour: chosen here, shared with the gallery when the page provides the shared choice.
   const shared = useColourChoice();
@@ -208,6 +213,8 @@ export default function ProductOptions({ product, sizing, specs = [], className 
                     }`}
                   >
                     {s.label}
+                    {/* Sizes that cost different amounts say what each costs. */}
+                    {sizesDiffer && <span className={active ? "text-white/70" : "text-black/50"}> · {formatNok(rangeFor(product, { colour, size: s.label }).fromOre)}</span>}
                   </button>
                 </li>
               );

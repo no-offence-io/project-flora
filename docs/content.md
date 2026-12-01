@@ -125,8 +125,12 @@ address locks that person out at once.
   amount more). Sizes are a list: several typed at once ("XS, S, M") become a row each, and letter
   sizes are written in capitals. The details list adds, moves and removes rows. After every save the
   form starts afresh from what was saved, so a row just added is never saved twice. Each photo has an
-  X to remove it without opening it. On the products list each row has Duplicate (a hidden copy with
-  its own web address, opened for editing) and Delete (asks first).
+  X to remove it without opening it. On the products list each row has Show or Hide, Duplicate (a
+  hidden copy with its own web address, opened for editing) and Delete (asks first). A product that
+  has been bought can be deleted: order lines point at their product loosely (`_weak`), and Delete
+  loosens the firm pointers of orders recorded before 2026-12-01 in the same step; the order keeps
+  its own name, price and photo for the line. A size can have its own price; a product can be marked
+  digital (no weight, no shipping). Details values grow to show all of a long text.
 - **Shipping** has its own page: zones of countries or single US states, each with one price or
   rows by weight, and everywhere else. It saves only the shipping fields, so it can never touch the shop's open switch.
   It lists the products that have no weight yet, and so does Notifications.
