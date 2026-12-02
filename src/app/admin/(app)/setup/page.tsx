@@ -38,7 +38,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
       how: [
         "Create a free account at resend.com, then API Keys → Create → copy the key.",
         "In Vercel (project → Settings → Environment Variables) add RESEND_API_KEY with that key, and redeploy.",
-        "To send from the shop's own address: Resend → Domains → add prosjectflora.com, put the DNS records it shows into one.com, then enter the sender under Settings & brand → Emails.",
+        "To send from the shop's own address: Resend → Domains → add prosjectflora.com, put the DNS records it shows into Vercel (Domains → prosjectflora.com), then enter the sender under Settings & brand → Emails.",
         "Who gets told about orders, failed payments and problems is chosen there too.",
       ],
     },

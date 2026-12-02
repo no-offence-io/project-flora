@@ -13,7 +13,7 @@ const INSTAGRAM_URL = "https://www.instagram.com/prosject.flora";
  *   RESEND_API_KEY   from resend.com → API Keys
  *   The sender, where replies go and who is told about orders come from Settings & brand → Emails
  *   (see email-settings.ts). The sender's domain must be verified in Resend (Domains → Add → the
- *   DNS records go in at one.com); until then Resend only delivers to the account owner's own
+ *   DNS records go in at Vercel, which holds the domain); until then Resend only delivers to the account owner's own
  *   address, from onboarding@resend.dev.
  */
 export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY);

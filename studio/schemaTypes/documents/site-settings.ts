@@ -186,6 +186,21 @@ export const siteSettings = defineType({
       group: 'shop',
       of: [defineArrayMember({type: 'string'})],
     }),
+    defineField({
+      name: 'shipsEverywhere',
+      title: 'Ship to every country',
+      description: 'On: the checkout offers every country, except the ones below. Off: only the countries listed above.',
+      type: 'boolean',
+      group: 'shop',
+    }),
+    defineField({
+      name: 'shipsExcept',
+      title: 'Except these countries',
+      description: 'Used with "Ship to every country": countries never offered in the checkout.',
+      type: 'array',
+      group: 'shop',
+      of: [defineArrayMember({type: 'string'})],
+    }),
 
     defineField({
       name: 'measurementFields',

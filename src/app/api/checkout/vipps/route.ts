@@ -1,3 +1,4 @@
+import { shipsToCountry } from "@/lib/catalog";
 import { NextResponse } from "next/server";
 import { checkoutMetadata } from "@/lib/checkout-metadata";
 import { customerSchema, intentRequestSchema } from "@/lib/checkout-schema";
@@ -71,6 +72,8 @@ export async function POST(req: Request) {
   // A country with states needs one, going with the ZIP code; it can change the shipping (lib/regions.ts).
   const regionIssue = regionProblem(country, customer.region, customer.postcode);
   if (regionIssue) return NextResponse.json({ error: t(regionIssue) }, { status: 400 });
+  // Only to a country the checkout offers: one left out (Shipping → Countries we ship to) can't be chosen by hand either.
+  if (!(await shipsToCountry(customer.country))) return NextResponse.json({ error: t("err.notShipped") }, { status: 400 });
   const region = regionKey(country, customer.region) ? customer.region!.trim().toUpperCase() : undefined;
   // A visitor shut out for guessing at codes (see the card route) gets no code looked at here either.
   if (discountCode && (await overLimit("discount", req.headers))) return NextResponse.json({ error: t("err.tooManyCodes") }, { status: 429 });

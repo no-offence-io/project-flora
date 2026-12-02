@@ -45,7 +45,9 @@ export default function ProductCard({
   allowImageScroll?: boolean;
 }) {
   const t = useT();
-  const slides = product.images && product.images.length > 0 ? product.images : [product.image];
+  // A product saved without a photo yet has none: its card shows an empty photo box, never an error
+  // that takes the whole page (the shop, the front page) down with it.
+  const slides = product.images && product.images.length > 0 ? product.images : product.image?.src ? [product.image] : [];
   const { ref } = useScroller(0);
 
   // Colour tiles are always there at opacity 0, so they can cross-fade, but each one's photo is only
@@ -90,9 +92,11 @@ export default function ProductCard({
             // No scroll container at all — inside a slideshow row, a wheel/touch gesture here must
             // reach that row's own scroller untouched, not be captured or contained by this card.
             <div className={`flex h-full w-full items-center justify-center overflow-hidden ${wellBackground} px-[24px] py-[42px]`}>
-              <div className="relative h-full w-full shrink-0" style={mediaStyle(product.image)}>
-                <Image src={product.image.src} alt={product.image.alt} fill sizes={imageSizes} className="object-contain" />
-              </div>
+              {slides[0] && (
+                <div className="relative h-full w-full shrink-0" style={mediaStyle(slides[0])}>
+                  <Image src={slides[0].src} alt={slides[0].alt} fill sizes={imageSizes} className="object-contain" />
+                </div>
+              )}
             </div>
           )}
 
@@ -109,7 +113,7 @@ export default function ProductCard({
               style={{ opacity: activeColor === i ? 1 : 0 }}
             >
               <div className="relative h-full w-full shrink-0" style={mediaStyle(color.image)}>
-                {wanted.has(i) && <Image src={color.image.src} alt="" fill sizes={imageSizes} className="object-contain" />}
+                {wanted.has(i) && color.image?.src && <Image src={color.image.src} alt="" fill sizes={imageSizes} className="object-contain" />}
               </div>
             </div>
           ))}

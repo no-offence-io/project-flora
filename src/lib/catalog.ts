@@ -1,5 +1,6 @@
 import "server-only";
-import { ALL_REGION_KEYS } from "./regions";
+import { ALL_REGION_KEYS, sameCountry } from "./regions";
+import { countriesOffered } from "./countries";
 import { parseTransform, type MediaTransform } from "./media-transform";
 import { parseVintageCard, type VintageCardSetting } from "./vintage-card-shared";
 import { defineQuery } from "next-sanity";
@@ -189,12 +190,25 @@ export async function getShippingRules(): Promise<ShippingRules> {
 
 /** The countries offered in the checkout: from settings, else the built-in list. */
 export const DEFAULT_SHIPS_TO = ["Norway", "Sweden", "Denmark", "Finland", "Germany", "United Kingdom"];
+type ShipsToRaw = { shipsTo?: string[] | null; everywhere?: boolean | null; except?: string[] | null; zoneCountries?: (string | null)[] | null } | null;
+const offered = (data: unknown) => {
+  const d = (data ?? {}) as NonNullable<ShipsToRaw>;
+  const clean = (l?: (string | null)[] | null) => (l ?? []).map((c) => (c ?? "").trim()).filter(Boolean);
+  return countriesOffered({ everywhere: d.everywhere === true, listed: clean(d.shipsTo), except: clean(d.except), zoneCountries: clean(d.zoneCountries), fallback: DEFAULT_SHIPS_TO });
+};
 export async function getShipsTo(): Promise<string[]> {
   const { data } = await sanityFetch({ query: SHIPS_TO_QUERY, stega: false, tags: [CONTENT_TAG] });
-  const list = ((data ?? []) as string[]).map((c) => c.trim()).filter(Boolean);
-  return list.length ? list : DEFAULT_SHIPS_TO;
+  return offered(data);
 }
-const SHIPS_TO_QUERY = defineQuery(`*[_id == "siteSettings"][0].shipsTo`);
+const SHIPS_TO_QUERY = defineQuery(`*[_id == "siteSettings"][0]{ shipsTo, "everywhere": shipsEverywhere, "except": shipsExcept, "zoneCountries": shippingZones[].countries[] }`);
+
+/** Whether the checkout offers this country, checked by the payment routes so a country left out can't be bought to by hand. */
+export async function shipsToCountry(country: string | null | undefined): Promise<boolean> {
+  if (!country) return false;
+  // Read fresh, like the shipping prices: a country just taken off the list is refused at once.
+  const data = await client.withConfig({ useCdn: false }).fetch<ShipsToRaw>(SHIPS_TO_QUERY);
+  return offered(data).some((c) => sameCountry(c, country));
+}
 
 /** What a made-to-measure product asks the customer for, and the size guide under it. */
 export type SizingSettings = { fields: { label: string; hint: string }[]; sizeGuide: string };

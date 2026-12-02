@@ -9,6 +9,8 @@
  * (regions.test.ts) and shared by the checkout form, the server and the dashboard.
  */
 
+import { sameCountryName } from "./countries";
+
 export type Region = { code: string; name: string };
 
 /** The 50 states and Washington, D.C., by their postal codes. */
@@ -72,7 +74,9 @@ export const ALL_REGION_KEYS = new Set(Object.entries(COUNTRIES).flatMap(([cc, c
 export function sameCountry(a: string, b: string): boolean {
   if (squash(a) === squash(b)) return true;
   const ca = regionCountry(a);
-  return ca !== null && ca === regionCountry(b);
+  if (ca !== null && ca === regionCountry(b)) return true;
+  // "UK" and "United Kingdom", "Norge" and "Norway" (lib/countries.ts).
+  return sameCountryName(a, b);
 }
 
 /**

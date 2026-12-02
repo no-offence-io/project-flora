@@ -6,6 +6,7 @@ import { adminClient } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
 import { checkBands, kronerFrom, type WeightBand } from "@/lib/shipping-rates";
 import { ALL_REGION_KEYS, regionByKey, regionCountry, sameCountry } from "@/lib/regions";
+import { canonicalCountry, splitCountries } from "@/lib/countries";
 
 /**
  * Saves what shipping costs: the zones, each with one price or rows by weight, and everywhere else.
@@ -73,8 +74,19 @@ export async function saveShipping(formData: FormData) {
   }
   const rest = pricing(text("restMode"), "shipping", "restUpTo", "restRate", "Everywhere else");
   const freeFrom = price("freeShippingFrom", "Everywhere else, free shipping from", false);
+  // Every country, or only the ones listed. With every country, "Except" names the ones never sent to:
+  // each must be a country we know, and none may be in a zone (a zone's price for a country nobody can choose).
+  const everywhere = text("shipsMode") === "all";
+  const except: string[] = [];
+  for (const x of splitCountries(text("shipsExcept"))) {
+    const known = canonicalCountry(x);
+    if (!known) fail(`"${x}" under Except is not a country we know. Write it in English, e.g. Germany.`);
+    const zone = zones.find((z) => (z.countries as string[]).some((c) => sameCountry(c, known!)) || (z.regions as string[]).some((r) => sameCountry(regionByKey(r)?.country ?? "", known!)));
+    if (zone) fail(`${known} is in the zone ${zone.name as string} and under Except. Take it out of one of them.`);
+    except.push(known!);
+  }
   // Every country in a zone is offered in the checkout too, so a zone can never point at a country nobody can choose.
-  const typed = text("shipsTo").split(/[,\n;]/).map((c) => c.trim().replace(/\s+/g, " ")).filter(Boolean);
+  const typed = splitCountries(text("shipsTo"));
   const listed = [...typed, ...zones.flatMap((z) => z.countries as string[])];
   // A state in a zone needs its country in the checkout too, under the name the shop already uses for it ("USA").
   for (const r of zones.flatMap((z) => z.regions as string[])) {
@@ -87,7 +99,7 @@ export async function saveShipping(formData: FormData) {
   await client.createIfNotExists({ _id: "siteSettings", _type: "siteSettings" });
   await client
     .patch("siteSettings")
-    .set({ shippingZones: zones, shippingOre: rest.shippingOre, shippingRates: rest.rates.map((b, j) => ({ _key: `b${j}`, _type: "weightBand", ...b })), freeShippingFromOre: freeFrom, shipsTo })
+    .set({ shippingZones: zones, shippingOre: rest.shippingOre, shippingRates: rest.rates.map((b, j) => ({ _key: `b${j}`, _type: "weightBand", ...b })), freeShippingFromOre: freeFrom, shipsTo, shipsEverywhere: everywhere, shipsExcept: except })
     .commit({ autoGenerateArrayKeys: false });
   revalidatePath("/admin/shipping");
   redirect("/admin/shipping?saved=1");

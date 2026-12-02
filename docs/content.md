@@ -133,6 +133,9 @@ address locks that person out at once.
   digital (no weight, no shipping). Details values grow to show all of a long text.
 - **Shipping** has its own page: zones of countries or single US states, each with one price or
   rows by weight, and everywhere else. It saves only the shipping fields, so it can never touch the shop's open switch.
+  The checkout offers every country (`shipsEverywhere`, minus `shipsExcept`) or only a list (`shipsTo`);
+  country names are matched however they are written ("UK", "United Kingdom", "Norge": `src/lib/countries.ts`),
+  and the payment routes refuse a country the checkout does not offer.
   It lists the products that have no weight yet, and so does Notifications.
 - **Products** can be sized three ways (`sizing` on the product): by the customer's measurements in
   centimetres, by a fixed list of sizes with stock per size, or not at all. Colours are sets of the

@@ -22,7 +22,8 @@ export default function ProductGallery({
 }) {
   const choice = useColourChoice();
   const chosen = choice?.colour ? colours.find((c) => c.id === choice.colour) : undefined;
-  const images = chosen?.images?.length ? chosen.images : all;
+  // Only photos that exist: a product (or colour) saved without one shows an empty well, not an error.
+  const images = (chosen?.images?.length ? chosen.images : all).filter((i) => Boolean(i?.src));
   // A new set of photos starts again from the first.
   return <Gallery key={chosen?.id ?? "all"} images={images} className={className} />;
 }

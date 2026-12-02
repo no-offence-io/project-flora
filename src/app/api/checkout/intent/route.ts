@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { shipsToCountry } from "@/lib/catalog";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { intentRequestSchema, type IntentResponse } from "@/lib/checkout-schema";
@@ -51,6 +52,8 @@ export async function POST(req: Request) {
     const problem = regionProblem(customer.country, customer.region, customer.postcode);
     if (problem) return NextResponse.json({ error: t(problem) }, { status: 400 });
   }
+  // Only to a country the checkout offers: one left out (Shipping → Countries we ship to) can't be chosen by hand either.
+  if (customer && !(await shipsToCountry(customer.country))) return NextResponse.json({ error: t("err.notShipped") }, { status: 400 });
 
   // Guessing at discount codes: after too many that don't exist, codes from this visitor are not
   // looked at for a while. Only wrong guesses are counted, so a customer with a real code never notices.
