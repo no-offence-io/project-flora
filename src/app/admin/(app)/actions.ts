@@ -482,8 +482,6 @@ export async function saveSettings(formData: FormData) {
       adminClient()
         .patch("siteSettings")
         .set({
-          // The gate: the proxy reads this (lib/gate.ts). Only the two values the select offers.
-          comingSoon: formData.get("comingSoon") === "closed",
           siteName: String(formData.get("siteName") ?? "Flöra").trim(),
           gaMeasurementId,
           gaPropertyId,

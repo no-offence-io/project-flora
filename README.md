@@ -228,8 +228,8 @@ rendering and the reports.
 The shop runs on Vercel. A push to `main` is a production release; the environment variables above
 are set in the Vercel project.
 
-While the shop is closed, every address shows a "coming soon" page. The switch is in the dashboard
-(Settings, then Shop status), and a preview link lets invited people see the real site in the
+While the shop is closed, every address shows a "coming soon" page. The switch, and the page's
+words, are in the dashboard under Maintenance mode, and a preview link lets invited people see the real site in the
 meantime. Payment webhooks and the files Apple Pay needs are always let through.
 
 ## Further reading

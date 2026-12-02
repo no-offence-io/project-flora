@@ -22,10 +22,12 @@ export const siteSettings = defineType({
     defineField({
       name: 'comingSoon',
       title: 'Coming-soon page',
-      description: 'On: visitors see the coming-soon page and nothing else (the dashboard and the preview link keep working). Off: the shop is open to everyone. Set on the dashboard under Settings → Shop status.',
+      description: 'On: visitors see the coming-soon page and nothing else (the dashboard and the preview link keep working). Off: the shop is open to everyone. Set on the dashboard under Maintenance mode.',
       type: 'boolean',
       group: 'general',
     }),
+    defineField({name: 'comingSoonTitle', title: 'Coming-soon page: title', description: 'Leave empty for the standard words. Set on the dashboard under Maintenance mode.', type: 'internationalizedArrayString', group: 'general'}),
+    defineField({name: 'comingSoonText', title: 'Coming-soon page: text', description: 'Leave empty for the standard words. Set on the dashboard under Maintenance mode.', type: 'internationalizedArrayText', group: 'general'}),
     defineField({
       name: 'loadingStyle',
       title: 'Photo loading look',

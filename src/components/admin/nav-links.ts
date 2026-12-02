@@ -46,6 +46,8 @@ export const GROUPS: { title: string; links: { label: string; href: string }[] }
 
 /** The sidebar entry a path belongs to: the longest matching link. */
 export function sectionOf(path: string): string {
+  // Pages reached from outside the list (the search bar, the maintenance switch) light up no link.
+  for (const own of ["/admin/search", "/admin/maintenance"]) if (path === own || path.startsWith(`${own}/`)) return own;
   const hrefs = GROUPS.flatMap((g) => g.links.map((l) => l.href)).filter((h) => h !== "/admin");
   const match = hrefs.filter((h) => path === h || path.startsWith(`${h}/`)).sort((a, b) => b.length - a.length)[0];
   return match ?? "/admin";

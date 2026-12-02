@@ -3,8 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import AdminSearch from "./admin-search";
 import { GROUPS, sectionOf } from "./nav-links";
 import { leadsElsewhere, PAGE_COVERED } from "../page-transition";
 
@@ -34,7 +35,7 @@ function saveNightPreference(next: "auto" | "on" | "off") {
   });
 }
 
-export default function AdminNav({ email, unread = 0, logo, signOut, demo = false, toggleDemo, night: nightInitial = "auto", hidden = [] }: { email: string; unread?: number; logo: string; signOut: () => Promise<void>; demo?: boolean; toggleDemo: () => Promise<void>; night?: "auto" | "on" | "off"; /** Links left out of the sidebar for now, e.g. a tool nothing on the site uses. */ hidden?: string[] }) {
+export default function AdminNav({ email, unread = 0, logo, signOut, demo = false, toggleDemo, night: nightInitial = "auto", hidden = [], maintenance = false }: { email: string; unread?: number; logo: string; signOut: () => Promise<void>; demo?: boolean; toggleDemo: () => Promise<void>; night?: "auto" | "on" | "off"; /** Links left out of the sidebar for now, e.g. a tool nothing on the site uses. */ hidden?: string[]; /** Whether visitors see the maintenance (coming-soon) page instead of the shop. */ maintenance?: boolean }) {
   const groups = hidden.length ? GROUPS.map((g) => ({ ...g, links: g.links.filter((l) => !hidden.includes(l.href)) })).filter((g) => g.links.length > 0) : GROUPS;
   // From the live path: the layout stays mounted between admin pages, so a value it passed down would go stale.
   const current = sectionOf(usePathname());
@@ -91,6 +92,21 @@ export default function AdminNav({ email, unread = 0, logo, signOut, demo = fals
   const onLink = (href: string) => () => {
     if (!leadsElsewhere(href)) setOpen(false);
   };
+  // Always in sight, so nobody forgets the shop is hidden; the page behind it edits the text and publishes.
+  const maintenanceLink = (
+    <div className="flex flex-col gap-[6px]">
+      <span className="font-gotham text-[11px] leading-normal tracking-[0.2em] uppercase text-black/50">Maintenance mode</span>
+      <Link href="/admin/maintenance" onClick={onLink("/admin/maintenance")} className="flex w-max items-center gap-[8px] font-gotham text-paragraph text-black hover:opacity-70 transition-opacity">
+        <span aria-hidden className={`inline-block h-[8px] w-[8px] rounded-full border border-black ${maintenance ? "bg-black" : "bg-transparent"}`} />
+        {maintenance ? "On — shop hidden" : "Off — shop open"}
+      </Link>
+    </div>
+  );
+  const searchBar = (closeAfter: boolean) => (
+    <Suspense fallback={<div className="h-[38px] border border-black/20" />}>
+      <AdminSearch shortcut={!closeAfter} onSearch={closeAfter ? () => setOpen(false) : undefined} />
+    </Suspense>
+  );
   // The sheet is portalled, which needs the browser's document: true after hydration only.
   const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
   // While the sheet is open the page behind it doesn't scroll, and Escape closes it.
@@ -105,7 +121,7 @@ export default function AdminNav({ email, unread = 0, logo, signOut, demo = fals
       window.removeEventListener("keydown", onKey);
     };
   }, [open]);
-  const currentLabel = groups.flatMap((g) => g.links).find((l) => l.href === current)?.label ?? "Dashboard";
+  const currentLabel = groups.flatMap((g) => g.links).find((l) => l.href === current)?.label ?? ({ "/admin/search": "Search", "/admin/maintenance": "Maintenance mode" } as Record<string, string>)[current] ?? "Dashboard";
 
   const list = (
     <nav aria-label="Admin" className="flex flex-col gap-[24px] font-gotham text-paragraph">
@@ -171,7 +187,7 @@ export default function AdminNav({ email, unread = 0, logo, signOut, demo = fals
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[24px] pt-[12px] pb-[42px]">
               <div className="flex flex-col gap-[24px] border-t border-black/25 pt-[24px]">
-                {[list, nightSwitch, demoSwitch,
+                {[searchBar(true), list, maintenanceLink, nightSwitch, demoSwitch,
                   <form key="out" action={signOut} className="flex items-center gap-[12px] font-gotham text-paragraph">
                     <span className="truncate text-black/50">{email}</span>
                     <button type="submit" className="text-black underline">Sign out</button>
@@ -196,8 +212,10 @@ export default function AdminNav({ email, unread = 0, logo, signOut, demo = fals
         <Link href="/admin" aria-label="Flöra admin" className="block">
           <Image src={logo} alt="Flöra" width={486.544} height={109.193} className="h-[20px] w-[89px] invert" />
         </Link>
+        <div className="-mt-[18px]">{searchBar(false)}</div>
         {list}
         <div className="mt-auto flex flex-col gap-[24px]">
+          {maintenanceLink}
           {nightSwitch}
           {demoSwitch}
         </div>

@@ -182,8 +182,10 @@ other build gets open-licensed stand-ins. A production build refuses to fall bac
 `src/proxy.ts` holds the whole site behind a "coming soon" page while the shop is closed. (Next.js 16
 renamed `middleware.ts` to `proxy.ts`.)
 
-- The switch is in the dashboard under Settings, Shop status. Until something has been saved there,
-  the `COMING_SOON` environment variable decides.
+- The switch is in the dashboard under Maintenance mode (always shown at the foot of the sidebar):
+  "Turn on maintenance mode" hides the shop, "Publish the site" opens it again. The same page sets
+  the title and text the page shows (`comingSoonTitle`, `comingSoonText`; empty means the standard
+  words). Until the switch has been used, the `COMING_SOON` environment variable decides.
 - To see the real site while it is closed, open any address with `?preview=<PREVIEW_TOKEN>`. The
   token is swapped for a cookie and dropped from the address bar, so a preview link can be shared
   without the token ending up in someone's history or a screenshot.

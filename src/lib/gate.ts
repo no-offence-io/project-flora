@@ -1,5 +1,5 @@
 /*
- * The coming-soon gate's switch. Set on the dashboard (Settings → Shop status) and stored on the
+ * The coming-soon gate's switch. Set on the dashboard (Maintenance mode) and stored on the
  * siteSettings document; while nothing has been saved there, the COMING_SOON environment variable
  * decides, as it did before the switch existed. Read by the proxy on every request, so the answer
  * is kept in memory for a few seconds: one Sanity read per instance per TTL, not per page view.

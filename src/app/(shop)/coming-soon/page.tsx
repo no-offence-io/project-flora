@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { getT } from "@/lib/i18n-server";
+import { getComingSoonCopy } from "@/lib/catalog";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getT();
+  const [t, copy] = await Promise.all([getT(), getComingSoonCopy()]);
   // The placeholder must not be what search engines remember the domain for.
-  return { title: t("meta.comingSoon"), description: t("comingSoon.text"), robots: { index: false, follow: false } };
+  return { title: t("meta.comingSoon"), description: copy.text || t("comingSoon.text"), robots: { index: false, follow: false } };
 }
 
 /** The Flöra bud mark, same paths as the intro animation. */
@@ -23,7 +24,8 @@ const DOT_RIGHT =
  * is what locks the page behind it from scrolling (see globals.css).
  */
 export default async function ComingSoonPage() {
-  const t = await getT();
+  // Ida's own words from Dashboard → Maintenance mode, or the standard ones.
+  const [t, copy] = await Promise.all([getT(), getComingSoonCopy()]);
   return (
     <div className="coming-soon-gate fixed inset-0 z-[200] flex flex-col items-center justify-center gap-[24px] bg-white px-[24px] text-center">
       <svg width={36} height={38} viewBox="0 0 36 38" aria-label="Flöra" className="h-[38px] w-auto">
@@ -32,10 +34,10 @@ export default async function ComingSoonPage() {
         <path d={DOT_RIGHT} fill="black" />
       </svg>
 
-      <h1 className="m-0 font-americana text-big-header-mobile capitalize text-black md:text-big-header-desktop">{t("comingSoon.title")}</h1>
+      <h1 className="m-0 font-americana text-big-header-mobile capitalize text-black md:text-big-header-desktop">{copy.title || t("comingSoon.title")}</h1>
 
-      <p className="m-0 max-w-[420px] font-gotham text-paragraph text-black/70">
-        {t("comingSoon.text")}
+      <p className="m-0 max-w-[420px] whitespace-pre-line font-gotham text-paragraph text-black/70">
+        {copy.text || t("comingSoon.text")}
       </p>
     </div>
   );

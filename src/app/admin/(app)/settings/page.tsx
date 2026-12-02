@@ -49,15 +49,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <Card>
           <Subheading>Shop status</Subheading>
           <div className="h-px w-full bg-black/25" />
-          <Labelled
-            label={closed ? "Visitors see the coming-soon page right now" : "The shop is open to everyone right now"}
-            hint="Closed: every address shows the coming-soon page, while the dashboard and the preview link keep working. Open: the real site, for everyone. Save, and it takes effect within about a minute."
-          >
-            <Select name="comingSoon" defaultValue={closed ? "closed" : "open"}>
-              <option value="closed">Closed — show the coming-soon page</option>
-              <option value="open">Open — show the shop to everyone</option>
-            </Select>
-          </Labelled>
+          <Muted>
+            {closed ? "Maintenance mode is on: visitors see the maintenance page, not the shop." : "The shop is published and open to everyone."} Switch it, and write what the page says, under <TextLink href="/admin/maintenance">Maintenance mode</TextLink>.
+          </Muted>
         </Card>
         <Card>
           <Subheading>General</Subheading>

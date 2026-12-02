@@ -300,6 +300,14 @@ export type SiteCopy = {
   signUpImageFit?: MediaTransform; footerImageFit?: MediaTransform;
 };
 
+/** The maintenance (coming-soon) page's words from Dashboard → Maintenance mode, in the shop's language; empty means the standard words. */
+export async function getComingSoonCopy(): Promise<{ title: string; text: string }> {
+  const lang: Lang = await getLanguage();
+  const { data } = await sanityFetch({ query: `*[_id == "siteSettings"][0]{ "title": ${L("comingSoonTitle")}, "text": ${L("comingSoonText")} }`, params: { lang }, stega: false, tags: [CONTENT_TAG] });
+  const d = (data ?? {}) as { title?: string | null; text?: string | null };
+  return { title: d.title?.trim() ?? "", text: d.text?.trim() ?? "" };
+}
+
 export async function getSiteCopy(): Promise<SiteCopy> {
   const lang: Lang = await getLanguage();
   const { data } = await sanityFetch({ query: SETTINGS_QUERY, params: { lang }, stega: false, tags: [CONTENT_TAG] });

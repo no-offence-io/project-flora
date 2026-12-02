@@ -838,6 +838,10 @@ html:has(.admin-night) .admin-night-sheet :is(img, video, iframe) {
 .admin-panel .bg-black { background-color: #ffffff; }
 .admin-panel .bg-white { background-color: #000000; }
 .admin-panel img.invert { filter: none; }
+/* The sidebar's search bar (admin-search.tsx): its quiet border and hint, white on the black panel. */
+.admin-panel .border-black\/20 { border-color: rgba(255, 255, 255, 0.3); }
+.admin-panel .focus\:border-black\/60:focus { border-color: rgba(255, 255, 255, 0.7); }
+.admin-panel .placeholder\:text-black\/50::placeholder { color: rgba(255, 255, 255, 0.5); }
 .admin-night .admin-panel { filter: invert(1) hue-rotate(180deg); }
 .admin-night .admin-panel img { filter: none; }
 @media (prefers-color-scheme: dark) {
