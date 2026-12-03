@@ -48,9 +48,10 @@ export default function ProductSpecs({ specs, extra, className = "" }: { specs: 
               </>
             ) : (
               <>
-                <dt className="flex items-center justify-between py-[12px] md:w-[220px] md:shrink-0 md:py-0">
-                  {spec.label}
-                  {spec.value && <span className={`md:hidden ${valueColor}`}>{spec.value}</span>}
+                {/* Mobile: the labels share a column, so the values start at the same place and a long one wraps under itself. */}
+                <dt className="flex items-baseline gap-[16px] py-[12px] md:w-[220px] md:shrink-0 md:py-0">
+                  <span className="w-[110px] shrink-0 md:w-auto">{spec.label}</span>
+                  {spec.value && <span className={`min-w-0 flex-1 md:hidden ${valueColor}`}>{spec.value}</span>}
                 </dt>
                 {spec.value && <dd className={`m-0 hidden whitespace-nowrap md:block ${valueColor}`}>{spec.value}</dd>}
               </>
