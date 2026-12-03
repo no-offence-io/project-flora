@@ -108,10 +108,11 @@ export default function ProductsSlideshow({
         ))}
         {showAllCount !== undefined && (
           <Link href={seeAllHref} data-show-all className={`group relative flex h-full w-full shrink-0 snap-start flex-col gap-[12px] ${COLUMN_WIDTH_CLASS[columns]}`}>
-            {/* The same light box a product's photo sits in, and the same two lines under it, so the row stays level.
+            {/* A white box the size of a product's photo, with a hairline round it so it still reads as a slide, and
+                the same two lines under it, so the row stays level.
                 `relative` on the link: the rollover's letters are positioned, and without a positioned box inside the
                 scroller they would stretch the whole page sideways on a phone. */}
-            <span className="flex min-h-0 w-full flex-1 items-center justify-center gap-[10px] bg-[var(--photo-bg,#f7f7f7)] px-[24px] py-[42px]">
+            <span className="flex min-h-0 w-full flex-1 items-center justify-center gap-[10px] border-[0.5px] border-black/20 bg-white px-[24px] py-[42px] text-black">
               <RolloverText text={t("slideshow.showAll")} />
               <ArrowRight />
             </span>

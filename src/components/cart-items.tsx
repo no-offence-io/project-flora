@@ -62,7 +62,7 @@ export default function CartItems({ className = "" }: { className?: string }) {
               </ul>
             )}
             <label className="relative inline-flex w-max items-center gap-[6px] border-[0.25px] border-black px-[8px] py-[4px]">
-              <span className="sr-only">Quantity for {item.name}</span>
+              <span className="sr-only">{t("cart.quantityFor", { name: item.name })}</span>
               <select
                 value={item.quantity}
                 onChange={(event) => setQuantity(item.key, Number(event.target.value))}

@@ -35,7 +35,7 @@ export default function SignUpForm({ layout, buttonLabel, intro, doneTitle, done
       {intro}
       <form action={action} className="flex w-[512px] flex-col gap-[8px]">
         <label htmlFor={id} className="sr-only">
-          E-mail
+          {t("signup.email")}
         </label>
         <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
         <div className="flex items-center justify-between rounded-full border border-white py-[6px] pr-[6px] pl-[12px]">
@@ -66,7 +66,7 @@ export default function SignUpForm({ layout, buttonLabel, intro, doneTitle, done
     {intro}
     <form action={action} className="relative flex w-full flex-col gap-[8px]">
       <label htmlFor={id} className="sr-only">
-        E-mail
+        {t("signup.email")}
       </label>
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
       <input

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "@/components/i18n-provider";
 
 /** Horizontal snap scroller state: whether it can move each way, and a step function. */
 export function useScroller(gap = 10) {
@@ -58,13 +59,14 @@ export function PrevNextControls({
   onNext: () => void;
   className?: string;
 }) {
+  const t = useT();
   return (
     <div className={`flex items-center gap-[10px] font-gotham text-paragraph ${className}`}>
       <button type="button" onClick={onPrev} aria-disabled={!canPrev} className={`transition-colors ${canPrev ? "text-black" : "text-black/50"}`}>
-        Previous
+        {t("slideshow.previous")}
       </button>
       <button type="button" onClick={onNext} aria-disabled={!canNext} className={`transition-colors ${canNext ? "text-black" : "text-black/50"}`}>
-        Next
+        {t("slideshow.next")}
       </button>
     </div>
   );

@@ -9,12 +9,12 @@ import { getCustomer } from "@/lib/customer";
 import { saveDetails } from "@/lib/customer-actions";
 import { COUNTRY_CODES } from "@/data/country-codes";
 import { getT } from "@/lib/i18n-server";
-import type { Key } from "@/lib/i18n";
+import { countryName } from "@/lib/country-names";
+import { getLanguage } from "@/lib/language";
 
-const TRANSLATED = new Set(["Norway", "Sweden", "Denmark", "Finland", "Germany", "United Kingdom"]);
 
 export default async function DetailsPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
-  const [customer, t, countries, { saved }] = await Promise.all([getCustomer(), getT(), getShipsTo(), searchParams]);
+  const [customer, t, countries, { saved }, lang] = await Promise.all([getCustomer(), getT(), getShipsTo(), searchParams, getLanguage()]);
   if (!customer) redirect("/account/login?next=/account/details");
   const c = customer;
   const iso = c.phonePrefix ? COUNTRY_CODES.find((x) => x.dial === c.phonePrefix)?.iso : undefined;
@@ -38,7 +38,7 @@ export default async function DetailsPage({ searchParams }: { searchParams: Prom
           <select name="country" defaultValue={c.country ?? ""} className={`${FIELD} appearance-none`}>
             <option value="">{t("form.country")}</option>
             {countries.map((x) => (
-              <option key={x} value={x}>{TRANSLATED.has(x) ? t(`country.${x}` as Key) : x}</option>
+              <option key={x} value={x}>{countryName(lang, x)}</option>
             ))}
           </select>
         </label>

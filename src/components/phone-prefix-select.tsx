@@ -1,6 +1,7 @@
 "use client";
 
-import { useT } from "@/components/i18n-provider";
+import { useLang, useT } from "@/components/i18n-provider";
+import { countryNameByIso } from "@/lib/country-names";
 
 import { useState } from "react";
 import "flag-icons/css/flag-icons.min.css";
@@ -14,6 +15,10 @@ import { COUNTRY_CODES, getCountryCode } from "@/data/country-codes";
  */
 export default function PhonePrefixSelect({ name = "phone-prefix", defaultIso = "NO" }: { name?: string; defaultIso?: string }) {
   const t = useT();
+  const lang = useLang();
+  // Named and ordered in the shop's language, so typing "tys" on the Norwegian shop jumps to Tyskland.
+  const list = COUNTRY_CODES.map((c) => ({ ...c, label: countryNameByIso(lang, c.iso, c.name) }));
+  if (lang === "no") list.sort((a, b) => a.label.localeCompare(b.label, "nb"));
   const [iso, setIso] = useState(defaultIso);
   const selected = getCountryCode(iso) ?? COUNTRY_CODES[0];
 
@@ -34,9 +39,9 @@ export default function PhonePrefixSelect({ name = "phone-prefix", defaultIso = 
           onChange={(event) => setIso(event.target.value)}
           className="h-full w-full cursor-pointer opacity-0"
         >
-          {COUNTRY_CODES.map((country) => (
+          {list.map((country) => (
             <option key={country.iso} value={country.iso}>
-              {country.name} ({country.dial})
+              {country.label} ({country.dial})
             </option>
           ))}
         </select>

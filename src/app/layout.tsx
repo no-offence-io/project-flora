@@ -7,6 +7,8 @@ import "./globals.css";
 import { brandStyle, getBrand } from "@/lib/brand";
 import { cookies } from "next/headers";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme-shared";
+import { getLanguage } from "@/lib/language";
+import { translator } from "@/lib/i18n";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -30,12 +32,16 @@ const americana = localFont({
   variable: "--font-americana",
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.prosjectflora.com"),
-  title: "Flöra",
-  description: "Flöra — natural fabrics, honest production, made to your measurements in Norway.",
-  openGraph: { siteName: "Flöra", type: "website", locale: "en_GB", alternateLocale: ["nb_NO"] },
-};
+/** In the visitor's language, like the pages themselves. A crawler has no language cookie and gets English. */
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = await getLanguage();
+  return {
+    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.prosjectflora.com"),
+    title: "Flöra",
+    description: translator(lang)("site.description"),
+    openGraph: { siteName: "Flöra", type: "website", locale: lang === "no" ? "nb_NO" : "en_GB", alternateLocale: [lang === "no" ? "en_GB" : "nb_NO"] },
+  };
+}
 
 /**
  * The colour browsers use for their own bars (Safari's status bar and toolbar, Chrome on Android).

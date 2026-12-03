@@ -80,14 +80,14 @@ export type Product = {
   specs: ProductSpec[];
 };
 
-/** Lifestyle photos shown under a product; not editable content, so they stay with the code. */
+/** Lifestyle photos shown under a product; not editable content, so they stay with the code. `alt` is a dictionary key (i18n.ts). */
 export const LIFESTYLE_PHOTOS = [
-  { src: "/dropdown/related-product.jpg", alt: "Model wearing the yoga wear set in a cave" },
-  { src: "/product/lifestyle-fabric-wave.jpg", alt: "Model lifting the fabric of the top" },
-  { src: "/menu/menu-bg.jpg", alt: "Model lying on a rock ledge" },
-  { src: "/product/lifestyle-lying-tiles.jpg", alt: "Model lying on stone tiles" },
-  { src: "/product/lifestyle-cave-doorway.jpg", alt: "Model in a cave doorway" },
-];
+  { src: "/dropdown/related-product.jpg", alt: "lifestyle.cave" },
+  { src: "/product/lifestyle-fabric-wave.jpg", alt: "lifestyle.fabric" },
+  { src: "/menu/menu-bg.jpg", alt: "lifestyle.ledge" },
+  { src: "/product/lifestyle-lying-tiles.jpg", alt: "lifestyle.tiles" },
+  { src: "/product/lifestyle-cave-doorway.jpg", alt: "lifestyle.doorway" },
+] as const;
 
 /** Nothing left to sell: all sizes empty, or the single stock number at zero. */
 export function isSoldOut(product: Pick<Product, "sizing" | "sizes" | "stock"> & { tailored?: boolean; trackStock?: boolean }): boolean {

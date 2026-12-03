@@ -121,7 +121,7 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
       </div>
 
       <div id="photos">
-        <PhotoSlideshow photos={LIFESTYLE_PHOTOS} />
+        <PhotoSlideshow photos={LIFESTYLE_PHOTOS.map((p) => ({ src: p.src, alt: t(p.alt) }))} />
       </div>
 
       <div id="also-like">

@@ -3,16 +3,14 @@
 import Chevron from "./chevron";
 import PhonePrefixSelect from "./phone-prefix-select";
 import Link from "next/link";
-import { useT } from "@/components/i18n-provider";
+import { useLang, useT } from "@/components/i18n-provider";
+import { byCountryName, countryName } from "@/lib/country-names";
 import type { CheckoutAccount } from "./checkout-client";
 import { COUNTRY_CODES } from "@/data/country-codes";
 import RolloverText from "./rollover-text";
-import type { Key } from "@/lib/i18n";
 import { useState } from "react";
 import { regionsOf } from "@/lib/regions";
 
-/** Countries with a translated name in the dictionary; any other is shown as written in Settings. */
-const TRANSLATED = new Set(["Norway", "Sweden", "Denmark", "Finland", "Germany", "United Kingdom"]);
 
 const FIELD = "w-full border border-black/20 bg-transparent p-[12px] font-gotham text-paragraph text-black outline-none placeholder:text-black focus:border-black/60";
 
@@ -53,7 +51,10 @@ export default function CheckoutForm({ id = "checkout-form", countries, account,
   const t = useT();
   const a = account ?? undefined;
   const prefixIso = a?.phonePrefix ? COUNTRY_CODES.find((c) => c.dial === a.phonePrefix)?.iso : undefined;
-  const countryLabel = (c: string) => (TRANSLATED.has(c) ? t(`country.${c}` as Key) : c);
+  const lang = useLang();
+  const countryLabel = (c: string) => countryName(lang, c);
+  // Values stay English; the list reads A to Z in the language it is shown in.
+  const listed = lang === "no" ? [...countries].sort(byCountryName(lang)) : countries;
   // A country with states (the USA) asks for the state too: shipping can cost more to some of them.
   const [country, setCountry] = useState(a?.country && countries.includes(a.country) ? a.country : "");
   const states = regionsOf(country);
@@ -91,7 +92,7 @@ export default function CheckoutForm({ id = "checkout-form", countries, account,
             {t("form.country")}
           </option>
           {/* Values stay English: the shipping zones in Settings match them by name. */}
-          {countries.map((c) => (
+          {listed.map((c) => (
             <option key={c} value={c}>
               {countryLabel(c)}
             </option>

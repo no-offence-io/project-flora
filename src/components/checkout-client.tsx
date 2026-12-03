@@ -22,7 +22,7 @@ import OrderSummary from "./order-summary";
 import { getCountryCode } from "@/data/country-codes";
 import type { Customer, IntentResponse } from "@/lib/checkout-schema";
 import { getStripePromise } from "@/lib/stripe-client";
-import { useT } from "@/components/i18n-provider";
+import { useLang, useT } from "@/components/i18n-provider";
 import RolloverText from "./rollover-text";
 import { readVisit } from "@/components/visit-tracker";
 import { Busy } from "./busy";
@@ -172,6 +172,7 @@ export type CheckoutAccount = { email: string; firstName?: string; lastName?: st
 export default function CheckoutClient({ formId, countries, account, vipps }: { formId: string; countries: string[]; account: CheckoutAccount | null; /** Whether the server can take Vipps payments; the button is left out otherwise. */ vipps: boolean }) {
   const { items } = useCart();
   const t = useT();
+  const lang = useLang();
   const stripePromise = useMemo(() => getStripePromise(), []);
   const dark = useDarkShop();
   const appearance = dark ? DARK_APPEARANCE : APPEARANCE;
@@ -334,8 +335,11 @@ export default function CheckoutClient({ formId, countries, account, vipps }: { 
   // Fixed at the first quote: Stripe takes it when the card fields are created, not afterwards.
   const [customerSession, setCustomerSession] = useState<string | undefined>(undefined);
   if (quote?.customerSessionClientSecret && !customerSession) setCustomerSession(quote.customerSessionClientSecret);
+  // Stripe's own form (card fields, errors, the wallet buttons) in the shop's language, not the browser's.
+  const stripeLocale: "nb" | "en" = lang === "no" ? "nb" : "en";
   const cardGroup = useMemo<StripeElementsOptions>(
     () => ({
+      locale: stripeLocale,
       mode: "payment",
       amount: totalOre,
       currency: "nok",
@@ -345,29 +349,31 @@ export default function CheckoutClient({ formId, countries, account, vipps }: { 
       ...(customerSession ? { customerSessionClientSecret: customerSession } : {}),
       appearance,
     }),
-    [totalOre, appearance, customerSession],
+    [totalOre, appearance, customerSession, stripeLocale],
   );
   // A second group for Apple Pay and Google Pay: same money and methods as cardGroup, but rounded,
   // since those two buttons must not share an Elements instance with the square card tabs below.
   const expressCardGroup = useMemo<StripeElementsOptions>(
     () => ({
+      locale: stripeLocale,
       mode: "payment",
       amount: totalOre,
       currency: "nok",
       excludedPaymentMethodTypes: ["klarna"],
       appearance: withRadius(appearance),
     }),
-    [totalOre, appearance],
+    [totalOre, appearance, stripeLocale],
   );
   // Klarna's own group excludes nothing; its button is already restricted to Klarna by KLARNA_BUTTON.
   const klarnaGroup = useMemo<StripeElementsOptions>(
     () => ({
+      locale: stripeLocale,
       mode: "payment",
       amount: totalOre,
       currency: "nok",
       appearance: withRadius(appearance),
     }),
-    [totalOre, appearance],
+    [totalOre, appearance, stripeLocale],
   );
 
   if (items.length === 0) {
