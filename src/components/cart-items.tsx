@@ -41,7 +41,8 @@ export default function CartItems({ className = "" }: { className?: string }) {
         <li key={item.key} className="relative flex gap-[12px] border-[0.25px] border-black/25 p-[12px]">
           <div className="flex w-[84px] shrink-0 items-center justify-center self-stretch bg-[#f7f7f7] p-[12px]">
             <div className="relative h-full min-h-[84px] w-full">
-              <Image src={item.image.src} alt={item.image.alt} fill sizes="84px" className="object-contain" />
+              {/* A piece saved without a photo keeps its grey box. */}
+              {item.image?.src && <Image src={item.image.src} alt={item.image.alt} fill sizes="84px" className="object-contain" />}
             </div>
           </div>
 

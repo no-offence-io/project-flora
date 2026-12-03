@@ -105,12 +105,17 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
   return (
     <div className="flex flex-col gap-[60px] pb-[60px] md:gap-[120px] md:pb-[120px]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      {/* Top screen: on desktop the navbar, gallery and details fill the viewport; mobile keeps the fixed Figma heights */}
-      <div className="flex flex-col gap-[24px] md:h-screen md:gap-0">
+      {/*
+        Top screen: on desktop the navbar, gallery and details fill the viewport. Details longer than
+        that (a long description, the measurements opened) make the block taller instead of running
+        under what follows, and the gallery, one viewport less the navbar's 48px, stays in view
+        while they scroll past. Mobile keeps the fixed Figma heights.
+      */}
+      <div className="flex flex-col gap-[24px] md:min-h-screen md:gap-0">
         <Navbar tone="dark" />
         <ProductColourProvider>
-          <section className="flex flex-col gap-[24px] md:min-h-0 md:flex-1 md:flex-row md:gap-0">
-            <div className="h-[386px] w-full md:h-full md:w-1/2 md:max-w-[720px] md:shrink-0">
+          <section className="flex flex-col gap-[24px] md:flex-1 md:flex-row md:gap-0">
+            <div className="h-[386px] w-full md:sticky md:top-0 md:h-[calc(100vh-48px)] md:w-1/2 md:max-w-[720px] md:shrink-0 md:self-start">
               <ProductGallery images={product.images} colours={product.colors} />
             </div>
             <div id="details" className="md:contents">

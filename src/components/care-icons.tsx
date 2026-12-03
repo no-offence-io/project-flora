@@ -63,10 +63,11 @@ export async function CareInstructions({
       {items.map((item) => (
         <li
           key={item.label}
-          className={`flex items-center ${grid ? "w-[calc(50%-4px)] gap-[12px]" : responsive ? "w-[calc(50%-4px)] gap-[12px] md:gap-[8px] xl:w-auto" : "gap-[8px]"}`}
+          className={`flex items-center ${grid ? "w-[calc(50%-4px)] gap-[12px]" : responsive ? "w-[calc(50%-4px)] min-w-0 gap-[12px] md:gap-[8px] xl:w-auto" : "gap-[8px]"}`}
         >
           <CareIcon name={item.icon} height={15} />
-          <span>{item.label}</span>
+          {/* Two to a row beside the gallery, a long instruction wraps inside its half. */}
+          <span className={responsive ? "min-w-0 md:whitespace-normal xl:whitespace-nowrap" : undefined}>{item.label}</span>
         </li>
       ))}
     </ul>

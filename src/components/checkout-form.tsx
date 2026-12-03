@@ -8,7 +8,7 @@ import { byCountryName, countryName } from "@/lib/country-names";
 import type { CheckoutAccount } from "./checkout-client";
 import { COUNTRY_CODES } from "@/data/country-codes";
 import RolloverText from "./rollover-text";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { regionsOf } from "@/lib/regions";
 
 
@@ -56,7 +56,16 @@ export default function CheckoutForm({ id = "checkout-form", countries, account,
   // Values stay English; the list reads A to Z in the language it is shown in.
   const listed = lang === "no" ? [...countries].sort(byCountryName(lang)) : countries;
   // A country with states (the USA) asks for the state too: shipping can cost more to some of them.
-  const [country, setCountry] = useState(a?.country && countries.includes(a.country) ? a.country : "");
+  const savedCountry = a?.country && countries.includes(a.country) ? a.country : "";
+  const [country, setCountry] = useState(savedCountry);
+  // The box keeps its own value and this only follows it. Written back from here, a country the
+  // browser filled in without saying so (AutoFill, a page restored from history) was undone at
+  // the next render and the box fell back to "Country".
+  const countryBox = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setCountry(countryBox.current?.value ?? ""));
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const states = regionsOf(country);
   const us = states.length > 0;
   return (
@@ -87,7 +96,7 @@ export default function CheckoutForm({ id = "checkout-form", countries, account,
 
       <label htmlFor="country" className="relative block">
         <span className="sr-only">{t("form.country")}</span>
-        <select id="country" name="country" value={country} onChange={(e) => setCountry(e.target.value)} required autoComplete="country-name" className={`${FIELD} appearance-none pr-[36px]`}>
+        <select ref={countryBox} id="country" name="country" defaultValue={savedCountry} onChange={(e) => setCountry(e.currentTarget.value)} onInput={(e) => setCountry(e.currentTarget.value)} required autoComplete="country-name" className={`${FIELD} appearance-none pr-[36px]`}>
           <option value="" disabled>
             {t("form.country")}
           </option>

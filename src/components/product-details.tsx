@@ -9,11 +9,12 @@ import type { SizingSettings } from "@/lib/catalog";
 export default function ProductDetails({ product, sizing, soldOutLabel, className = "" }: { product: Product; sizing: SizingSettings; soldOutLabel: string; className?: string }) {
   return (
     <div
-      className={`flex flex-col gap-[120px] px-[24px] text-black md:h-full md:min-h-0 md:min-w-0 md:flex-1 md:justify-between md:gap-[24px] md:py-[42px] md:pr-[42px] md:pl-[60px] ${className}`}
+      className={`flex flex-col gap-[120px] px-[24px] text-black md:min-w-0 md:flex-1 md:justify-between md:gap-[24px] md:py-[42px] md:pr-[42px] md:pl-[60px] ${className}`}
     >
       <div className="flex flex-col gap-[24px]">
-        <div className="flex flex-col gap-[8px] md:gap-[24px]">
-          <h1 className="m-0 font-americana text-big-header-mobile capitalize md:text-big-header-desktop">{product.name}</h1>
+        {/* Desktop: the name is 60px where the column has room, and shrinks with a narrow column (a tablet held upright) so a long word stays inside it. */}
+        <div className="@container flex flex-col gap-[8px] md:gap-[24px]">
+          <h1 className="m-0 font-americana text-big-header-mobile break-words capitalize md:text-[length:min(60px,13.5cqw)] md:leading-none">{product.name}</h1>
           <p className="flex items-center gap-[12px] font-gotham text-paragraph">
             <ProductPrice product={product} />
             {isSoldOut(product) && <span className="text-black/50">{soldOutLabel}</span>}

@@ -63,7 +63,7 @@ export default function CartPill() {
       </div>
       <button type="button" aria-expanded={full} onClick={toggle} className="cart-pill-bar">
         <span className="cart-pill-photo">
-          {latest && <Image src={latest.image.src} alt="" fill sizes="44px" className="object-contain p-[5px]" />}
+          {latest?.image?.src && <Image src={latest.image.src} alt="" fill sizes="44px" className="object-contain p-[5px]" />}
         </span>
         <span className="cart-pill-text">
           <span className="min-w-0">
