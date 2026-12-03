@@ -1,3 +1,4 @@
+import FooterCredit from "./footer-credit";
 import Image from "next/image";
 import { mediaStyle } from "@/lib/media-transform";
 import Link from "next/link";
@@ -60,7 +61,9 @@ export default async function FooterDesktop({ parallax = true, className = "" }:
         <p className="flex items-start gap-[12px] font-americana text-[12px] leading-normal uppercase whitespace-nowrap">
           <span>© 2026 Flöra</span>
           <span aria-hidden>|</span>
-          <span>{t("footer.credit")}</span>
+          <span>
+            <FooterCredit text={t("footer.credit")} />
+          </span>
         </p>
       </div>
     </footer>

@@ -1,3 +1,4 @@
+import FooterCredit from "./footer-credit";
 import Image from "next/image";
 import { mediaStyle } from "@/lib/media-transform";
 import Link from "next/link";
@@ -59,7 +60,7 @@ export default async function FooterMobile({ parallax = true, className = "" }: 
           <SocialLinks instagram={copy.instagram} />
 
           <p className="text-center font-americana text-[12px] leading-normal uppercase whitespace-nowrap">
-            {t("footer.credit")}
+            <FooterCredit text={t("footer.credit")} />
             <br />
             © 2026 Flöra
           </p>

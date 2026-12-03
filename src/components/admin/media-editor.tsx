@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { videoStill } from "@/lib/admin/video-still";
 import { createPortal } from "react-dom";
 import { pickableMedia, type PickableAsset } from "@/app/admin/(app)/media-actions";
 import { getText, type LocalizedString } from "@/lib/admin/localized";
@@ -712,7 +713,7 @@ function EditDialog({
                           // eslint-disable-next-line @next/next/no-img-element -- the media bank's own URLs, shown small
                           <img src={`${a.url}?w=240&q=60&auto=format`} alt="" className="absolute inset-0 h-full w-full object-contain p-[8px]" />
                         ) : (
-                          <video src={a.url} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
+                          <video src={videoStill(a.url)} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
                         )}
                       </span>
                       <span className="truncate text-[11px] leading-normal text-black/50" title={a.filename ?? undefined}>

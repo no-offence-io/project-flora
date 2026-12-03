@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { endGlide } from "@/lib/glide";
 import { DEFAULT_TRANSITION, type TransitionSetting } from "@/lib/page-transition-shared";
 
 const OUT_MS = 280;
@@ -46,7 +47,27 @@ export default function PageTransition({ area = "shop", setting = DEFAULT_TRANSI
   const failSafe = useRef<number>(0);
   const pageReady = useRef<(() => void) | null>(null);
   const animating = useRef(false);
+  // The page on screen, and whether the one arriving was reached with Back or Forward.
+  const shown = useRef(pathname);
+  const wentBack = useRef(false);
   const { type, direction, middle, axis } = setting;
+
+  // A page opened by a link starts at its top, wherever the page before it was scrolled to and
+  // whether or not it was still moving. Next scrolls to the top itself, but a glide under way
+  // (smooth-scroll.tsx) then carried on from there and left the new page part-way down. Done here
+  // every time, before the page is painted. Back and Forward are left alone (the browser returns
+  // to where one was), and so is a link to a place on a page (#…), which Next scrolls to.
+  useLayoutEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    const back = wentBack.current;
+    wentBack.current = false;
+    const toTop = !back && !window.location.hash;
+    // The shop scrolls with a glide: one still under way when the link was pressed is ended, or it
+    // would carry on down the new page.
+    endGlide(toTop);
+    if (toTop) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [pathname]);
 
   useEffect(() => {
     /** Push, blink or blur: snapshot, navigate, animate. False if this browser can't. */
@@ -111,6 +132,8 @@ export default function PageTransition({ area = "shop", setting = DEFAULT_TRANSI
       failSafe.current = window.setTimeout(() => setPhase("idle"), 6000);
     };
     const onPop = () => {
+      // The address has already changed by now: only a move to another page counts.
+      if (window.location.pathname !== shown.current) wentBack.current = true;
       if (!reduced && !(area === "shop" && type === "none")) setPhase("covered");
     };
     document.addEventListener("click", onClick, true);
