@@ -54,18 +54,24 @@ const COLUMN_WIDTH_CLASS: Record<3 | 4, string> = {
  * and sit `columns` across from `md` up (three, matching Figma, unless told otherwise) with a
  * "See all" link. Each card's own image-scroll gesture is disabled here — see `ProductCard`'s
  * `allowImageScroll` — so dragging a card doesn't compete with scrolling between products.
+ *
+ * With `showAllCount` the row ends in one more slide, shaped like a card, that leads to
+ * `seeAllHref`: for a row that shows only the first few of many (the front page).
  */
 export default function ProductsSlideshow({
   title = "You may also like",
   products,
   seeAllHref = "/shop",
   columns = 3,
+  showAllCount,
   className = "",
 }: {
   title?: string;
   products: SlideshowProduct[];
   seeAllHref?: string;
   columns?: 3 | 4;
+  /** How many there are in all, when `products` is only the first few: adds the closing "Show all" slide. */
+  showAllCount?: number;
   className?: string;
 }) {
   const t = useT();
@@ -100,6 +106,21 @@ export default function ProductsSlideshow({
             imageSizes="(min-width: 768px) 33vw, 100vw"
           />
         ))}
+        {showAllCount !== undefined && (
+          <Link href={seeAllHref} data-show-all className={`group relative flex h-full w-full shrink-0 snap-start flex-col gap-[12px] ${COLUMN_WIDTH_CLASS[columns]}`}>
+            {/* The same light box a product's photo sits in, and the same two lines under it, so the row stays level.
+                `relative` on the link: the rollover's letters are positioned, and without a positioned box inside the
+                scroller they would stretch the whole page sideways on a phone. */}
+            <span className="flex min-h-0 w-full flex-1 items-center justify-center gap-[10px] bg-[var(--photo-bg,#f7f7f7)] px-[24px] py-[42px]">
+              <RolloverText text={t("slideshow.showAll")} />
+              <ArrowRight />
+            </span>
+            <span className="flex flex-col gap-[12px] whitespace-nowrap">
+              <span>{t("slideshow.count", { count: showAllCount })}</span>
+              <span aria-hidden>&nbsp;</span>
+            </span>
+          </Link>
+        )}
       </div>
     </section>
   );

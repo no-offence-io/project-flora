@@ -23,6 +23,8 @@ export default async function SignUpBannerDesktop({
   title = SIGN_UP_TITLE,
   description = SIGN_UP_DESCRIPTION,
   buttonLabel,
+  doneTitle,
+  doneText,
   image,
   imageFit,
 }: {
@@ -37,6 +39,9 @@ export default async function SignUpBannerDesktop({
   title?: string;
   description?: string;
   buttonLabel?: string;
+  /** What the banner says once somebody has signed up. */
+  doneTitle: string;
+  doneText: string;
 }) {
   const isSmaller = variant === "smaller";
   const isClothing = variant === "clothing";
@@ -77,22 +82,28 @@ export default async function SignUpBannerDesktop({
       </div>
 
       <div className="relative flex flex-col items-center gap-[24px]">
-        <div className="flex w-[537px] flex-col items-center gap-[45px]">
-          <div className="flex h-[52px] w-full items-start justify-center">
-            {isClothing ? (
-              <YogaWearTitle className="w-[521px]" />
-            ) : (
-              <h2 className="font-americana text-banner-title text-center uppercase whitespace-nowrap">
-                {title}
-              </h2>
-            )}
-          </div>
-          <p className="w-full text-center font-gotham text-paragraph">
-            {description}
-          </p>
-        </div>
-
-        <SignUpForm layout="desktop" buttonLabel={buttonLabel} />
+        <SignUpForm
+          layout="desktop"
+          buttonLabel={buttonLabel}
+          doneTitle={doneTitle}
+          doneText={doneText}
+          intro={
+            <div className="flex w-[537px] flex-col items-center gap-[45px]">
+              <div className="flex h-[52px] w-full items-start justify-center">
+                {isClothing ? (
+                  <YogaWearTitle className="w-[521px]" />
+                ) : (
+                  <h2 className="font-americana text-banner-title text-center uppercase whitespace-nowrap">
+                    {title}
+                  </h2>
+                )}
+              </div>
+              <p className="w-full text-center font-gotham text-paragraph">
+                {description}
+              </p>
+            </div>
+          }
+        />
       </div>
 
       {isClothing && (

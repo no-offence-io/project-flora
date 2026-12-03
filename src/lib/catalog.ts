@@ -290,10 +290,10 @@ export async function getCategories(): Promise<Category[]> {
   return parseCategories(data);
 }
 
-const SETTINGS_QUERY = defineQuery(`*[_id == "siteSettings"][0]{ siteName, "announcement": ${L("announcement")}, "signUpTitle": ${L("signUpTitle")}, "signUpText": ${L("signUpText")}, "signUpButton": ${L("signUpButton")}, "footerText": ${L("footerText")}, instagram, contactEmail, "signUpImage": signUpImage.asset->url, "footerImage": footerImage.asset->url, "signUpImageFit": signUpImage{ scale, x, y }, "footerImageFit": footerImage{ scale, x, y } }`);
+const SETTINGS_QUERY = defineQuery(`*[_id == "siteSettings"][0]{ siteName, "announcement": ${L("announcement")}, "signUpTitle": ${L("signUpTitle")}, "signUpText": ${L("signUpText")}, "signUpButton": ${L("signUpButton")}, "signUpDoneTitle": ${L("signUpDoneTitle")}, "signUpDoneText": ${L("signUpDoneText")}, "footerText": ${L("footerText")}, instagram, contactEmail, "signUpImage": signUpImage.asset->url, "footerImage": footerImage.asset->url, "signUpImageFit": signUpImage{ scale, x, y }, "footerImageFit": footerImage{ scale, x, y } }`);
 
 export type SiteCopy = {
-  siteName: string; announcement: string; signUpTitle: string; signUpText: string; signUpButton: string; footerText: string; instagram: string; contactEmail: string;
+  siteName: string; announcement: string; signUpTitle: string; signUpText: string; signUpButton: string; /** What the banner says after a sign-up; empty means the standard words. */ signUpDoneTitle: string; signUpDoneText: string; footerText: string; instagram: string; contactEmail: string;
   /** Uploaded background photos; `undefined` means the built-in one. */
   signUpImage?: string; footerImage?: string;
   /** How the uploaded photos sit in their banners, from the media editor. */
@@ -318,6 +318,8 @@ export async function getSiteCopy(): Promise<SiteCopy> {
     signUpTitle: d.signUpTitle ?? "Join the family",
     signUpText: d.signUpText ?? "",
     signUpButton: d.signUpButton ?? "Sign up",
+    signUpDoneTitle: d.signUpDoneTitle?.trim() ?? "",
+    signUpDoneText: d.signUpDoneText?.trim() ?? "",
     footerText: d.footerText ?? "",
     instagram: d.instagram ?? "https://www.instagram.com/prosject.flora",
     contactEmail: d.contactEmail ?? "",

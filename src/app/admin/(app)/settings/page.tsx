@@ -1,5 +1,6 @@
 import { saveSettings } from "../actions";
 import { Bilingual, Button, Card, Checkbox, Heading, Input, Labelled, Muted, Select, Subheading, Textarea, TextLink } from "@/components/admin/ui";
+import { translator } from "@/lib/i18n";
 import { ImageField, SCREEN_FRAMES } from "@/components/admin/media-field";
 import { getText, type LocalizedString } from "@/lib/admin/localized";
 import { FONTS } from "@/lib/brand-shared";
@@ -14,7 +15,7 @@ import SafeForm from "@/components/admin/safe-form";
 
 type Settings = {
   comingSoon?: boolean;
-  siteName?: string; gaMeasurementId?: string; gaPropertyId?: string; announcement?: LocalizedString; signUpTitle?: LocalizedString; signUpText?: LocalizedString; signUpButton?: LocalizedString;
+  siteName?: string; gaMeasurementId?: string; gaPropertyId?: string; announcement?: LocalizedString; signUpTitle?: LocalizedString; signUpText?: LocalizedString; signUpButton?: LocalizedString; signUpDoneTitle?: LocalizedString; signUpDoneText?: LocalizedString;
   footerText?: LocalizedString; instagram?: string; contactEmail?: string; shippingOre?: number; freeShippingFromOre?: number;
   signUpImage?: Pic; footerImage?: Pic;
   measurementFields?: { _key: string; label?: LocalizedString; hint?: LocalizedString }[];
@@ -140,6 +141,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Bilingual name="signUpTitle" label="Title" en={getText(s.signUpTitle, "en")} no={getText(s.signUpTitle, "no")} />
             <Bilingual name="signUpText" label="Text" en={getText(s.signUpText, "en")} no={getText(s.signUpText, "no")} multiline rows={3} />
             <Bilingual name="signUpButton" label="Button label" en={getText(s.signUpButton, "en")} no={getText(s.signUpButton, "no")} />
+            <Bilingual name="signUpDoneTitle" label="After signing up: title" en={getText(s.signUpDoneTitle, "en")} no={getText(s.signUpDoneTitle, "no")} />
+            <Bilingual name="signUpDoneText" label="After signing up: text" en={getText(s.signUpDoneText, "en")} no={getText(s.signUpDoneText, "no")} multiline rows={3} />
+            <Muted className="text-[11px]">Once somebody has signed up, the banner&apos;s title and text change to these and the email box goes away. Leave them empty for the standard words: “{translator("en")("signup.doneTitle")}” and “{translator("en")("signup.doneText")}”</Muted>
             <ImageField name="signUpImage" label="Background photo" current={s.signUpImage} placeholder="/signup/signup-bg.jpg" frames={SCREEN_FRAMES} />
           </div>
         </Card>

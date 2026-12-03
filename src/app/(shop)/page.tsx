@@ -5,6 +5,9 @@ import ValuesScrolly from "@/components/values-scrolly";
 import { getHomePage, getProducts } from "@/lib/catalog";
 import { toSlideshowProduct } from "@/lib/catalog-types";
 
+/** How many products the front page shows before "Show all". */
+const FIRST = 6;
+
 export default async function Home() {
   const [products, home] = await Promise.all([getProducts(), getHomePage()]);
   return (
@@ -12,7 +15,8 @@ export default async function Home() {
       <FrontHero logoPosition={home.hero.logoPosition} videoSrc={home.hero.videoSrc} videoFit={home.hero.videoFit} />
 
       <div id="all-items">
-        <ProductsSlideshow title={home.productsTitle} products={products.map(toSlideshowProduct)} seeAllHref="/shop" columns={4} />
+        {/* The first few, then a slide that leads to all of them. */}
+        <ProductsSlideshow title={home.productsTitle} products={products.slice(0, FIRST).map(toSlideshowProduct)} seeAllHref="/shop" columns={4} showAllCount={products.length > FIRST ? products.length : undefined} />
       </div>
 
       <div id="values-scrolly">

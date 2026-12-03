@@ -89,6 +89,8 @@ export const siteSettings = defineType({
     defineField({name: 'signUpTitle', title: 'Title', type: 'internationalizedArrayString', group: 'signup'}),
     defineField({name: 'signUpText', title: 'Text', type: 'internationalizedArrayText', group: 'signup'}),
     defineField({name: 'signUpButton', title: 'Button label', type: 'internationalizedArrayString', group: 'signup'}),
+    defineField({name: 'signUpDoneTitle', title: 'After signing up: title', description: 'Replaces the title once somebody has signed up. Empty: the standard words.', type: 'internationalizedArrayString', group: 'signup'}),
+    defineField({name: 'signUpDoneText', title: 'After signing up: text', description: 'Replaces the text once somebody has signed up. Empty: the standard words.', type: 'internationalizedArrayText', group: 'signup'}),
     defineField({name: 'signUpImage', title: 'Image', type: 'localizedImage', group: 'signup'}),
 
     defineField({name: 'footerText', title: 'Footer text', type: 'internationalizedArrayText', group: 'footer'}),

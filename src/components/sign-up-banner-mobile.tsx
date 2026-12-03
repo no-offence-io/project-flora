@@ -20,6 +20,8 @@ export default async function SignUpBannerMobile({
   title = SIGN_UP_TITLE,
   description = SIGN_UP_DESCRIPTION,
   buttonLabel,
+  doneTitle,
+  doneText,
   image,
   imageFit,
 }: {
@@ -34,6 +36,9 @@ export default async function SignUpBannerMobile({
   title?: string;
   description?: string;
   buttonLabel?: string;
+  /** What the banner says once somebody has signed up. */
+  doneTitle: string;
+  doneText: string;
 }) {
   return (
     <section
@@ -62,20 +67,26 @@ export default async function SignUpBannerMobile({
         <div className="absolute inset-0 bg-black/41" />
       </div>
 
-      <div className="relative flex w-full flex-col items-center gap-[24px]">
-        {variant === "clothing" ? (
-          <YogaWearTitle />
-        ) : (
-          <h2 className="font-americana text-big-header-mobile text-center uppercase">
-            {title}
-          </h2>
-        )}
-        <p className="w-full text-center font-gotham text-paragraph">
-          {description}
-        </p>
-      </div>
-
-      <SignUpForm layout="mobile" buttonLabel={buttonLabel} />
+      <SignUpForm
+        layout="mobile"
+        buttonLabel={buttonLabel}
+        doneTitle={doneTitle}
+        doneText={doneText}
+        intro={
+          <div className="relative flex w-full flex-col items-center gap-[24px]">
+            {variant === "clothing" ? (
+              <YogaWearTitle />
+            ) : (
+              <h2 className="font-americana text-big-header-mobile text-center uppercase">
+                {title}
+              </h2>
+            )}
+            <p className="w-full text-center font-gotham text-paragraph">
+              {description}
+            </p>
+          </div>
+        }
+      />
     </section>
   );
 }

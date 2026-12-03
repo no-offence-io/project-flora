@@ -966,3 +966,13 @@ html:has(.admin-night) .admin-night-sheet :is(img, video, iframe) {
 .rich-editor .ProseMirror-selectednode {
   outline: 2px solid color-mix(in srgb, currentColor 40%, transparent);
 }
+
+/* The sign-up banner's words for somebody who has just signed up arrive softly, in place of the form. */
+@keyframes signup-done {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.signup-done { animation: signup-done 600ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .signup-done { animation: none; }
+}

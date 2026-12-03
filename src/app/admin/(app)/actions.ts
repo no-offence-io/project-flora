@@ -490,6 +490,8 @@ export async function saveSettings(formData: FormData) {
           signUpTitle: readLocalizedString(formData, "signUpTitle"),
           signUpText: readLocalizedString(formData, "signUpText", "text"),
           signUpButton: readLocalizedString(formData, "signUpButton"),
+          signUpDoneTitle: readLocalizedString(formData, "signUpDoneTitle"),
+          signUpDoneText: readLocalizedString(formData, "signUpDoneText", "text"),
           footerText: readLocalizedString(formData, "footerText", "text"),
           instagram: String(formData.get("instagram") ?? "").trim() || null,
           contactEmail: String(formData.get("contactEmail") ?? "").trim() || null,

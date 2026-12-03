@@ -20,14 +20,14 @@ export default async function SignUpBanner({
 }) {
   // What Settings holds, in the visitor's language; the built-in wording, in that language too, where nothing has been written.
   const [site, t] = await Promise.all([getSiteCopy(), getT()]);
-  const copy = { ...site, signUpTitle: site.signUpTitle || t("signup.title"), signUpText: site.signUpText || t("signup.description") };
+  const copy = { ...site, signUpTitle: site.signUpTitle || t("signup.title"), signUpText: site.signUpText || t("signup.description"), signUpDoneTitle: site.signUpDoneTitle || t("signup.doneTitle"), signUpDoneText: site.signUpDoneText || t("signup.doneText") };
   return (
     <>
       <div className={`md:hidden ${className}`}>
-        <SignUpBannerMobile variant={mobileVariant} parallax={parallax} title={copy.signUpTitle} description={copy.signUpText} buttonLabel={copy.signUpButton} image={copy.signUpImage} imageFit={copy.signUpImageFit} />
+        <SignUpBannerMobile variant={mobileVariant} parallax={parallax} title={copy.signUpTitle} description={copy.signUpText} buttonLabel={copy.signUpButton} doneTitle={copy.signUpDoneTitle} doneText={copy.signUpDoneText} image={copy.signUpImage} imageFit={copy.signUpImageFit} />
       </div>
       <div className={`hidden md:block ${className}`}>
-        <SignUpBannerDesktop variant={variant} parallax={parallax} title={copy.signUpTitle} description={copy.signUpText} buttonLabel={copy.signUpButton} image={copy.signUpImage} imageFit={copy.signUpImageFit} />
+        <SignUpBannerDesktop variant={variant} parallax={parallax} title={copy.signUpTitle} description={copy.signUpText} buttonLabel={copy.signUpButton} doneTitle={copy.signUpDoneTitle} doneText={copy.signUpDoneText} image={copy.signUpImage} imageFit={copy.signUpImageFit} />
       </div>
     </>
   );

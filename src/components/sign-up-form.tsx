@@ -1,28 +1,38 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 import { Busy } from "./busy";
 import RolloverText from "./rollover-text";
 import { useT } from "@/components/i18n-provider";
 import { subscribe, type SignUpState } from "@/lib/newsletter-actions";
 
 /**
- * The email field and button of the sign-up banner, in the Figma desktop pill or the stacked mobile
- * form. Posts to the `subscribe` server action; a success swaps the form for a thank-you line.
+ * What changes in the sign-up banner: its words and its form, in the Figma desktop pill or the
+ * stacked mobile form. `intro` is the banner's own title and text, drawn on the server. The form
+ * posts to the `subscribe` server action; once that succeeds, the title, the text and the form all
+ * give way to the words for somebody who has signed up, so the whole banner says it went through.
  */
-export default function SignUpForm({ layout, buttonLabel }: { layout: "desktop" | "mobile"; buttonLabel?: string }) {
+export default function SignUpForm({ layout, buttonLabel, intro, doneTitle, doneText }: { layout: "desktop" | "mobile"; buttonLabel?: string; intro: ReactNode; /** Shown in place of the title and the text after a sign-up. */ doneTitle: string; doneText: string }) {
   const [state, action, pending] = useActionState<SignUpState, FormData>(subscribe, { status: "idle" });
   const t = useT();
   const id = `signup-email-${layout}`;
 
   if (state.status === "ok") {
-    return <p className={`m-0 text-center font-gotham text-paragraph ${layout === "desktop" ? "w-[512px]" : "w-full"}`}>{t("signup.thanks")}</p>;
+    // `relative`: the banner's photo is positioned, and anything that is not would be drawn under it.
+    return (
+      <div role="status" className={`signup-done relative flex w-full flex-col items-center text-center ${layout === "desktop" ? "max-w-[1000px] gap-[45px] px-[24px]" : "gap-[24px]"}`}>
+        <h2 className={`m-0 font-americana text-balance uppercase ${layout === "desktop" ? "text-banner-title" : "text-big-header-mobile"}`}>{doneTitle}</h2>
+        <p className={`m-0 w-full font-gotham text-paragraph whitespace-pre-line ${layout === "desktop" ? "max-w-[537px]" : ""}`}>{doneText}</p>
+      </div>
+    );
   }
   const message = state.status === "invalid" ? t("signup.invalid") : state.status === "failed" ? t("signup.failed") : null;
   const label = buttonLabel ?? t("signup.button");
 
   if (layout === "desktop") {
     return (
+      <>
+      {intro}
       <form action={action} className="flex w-[512px] flex-col gap-[8px]">
         <label htmlFor={id} className="sr-only">
           E-mail
@@ -48,9 +58,12 @@ export default function SignUpForm({ layout, buttonLabel }: { layout: "desktop" 
           </p>
         )}
       </form>
+      </>
     );
   }
   return (
+    <>
+    {intro}
     <form action={action} className="relative flex w-full flex-col gap-[8px]">
       <label htmlFor={id} className="sr-only">
         E-mail
@@ -74,5 +87,6 @@ export default function SignUpForm({ layout, buttonLabel }: { layout: "desktop" 
         </p>
       )}
     </form>
+    </>
   );
 }
