@@ -151,6 +151,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Labelled label="Sender name" hint="Shown as the sender in the customer's inbox." className="flex-1"><Input name="fromName" defaultValue={mail.fromName} /></Labelled>
             <Labelled label="Sender address" hint={`Has to end with @${siteDomain()}. The mailbox doesn't need to exist.`} className="flex-1"><Input name="fromAddress" type="email" defaultValue={mail.fromAddress ?? ""} placeholder={`hello@${siteDomain()}`} /></Labelled>
           </div>
+          <Muted>
+            What the emails say is written under <TextLink href="/admin/emails">Automatic emails</TextLink>.
+          </Muted>
           <Labelled label="Replies go to" hint="When a customer replies to an order email, it lands here. Any address works."><Input name="replyTo" type="email" defaultValue={mail.replyTo ?? ""} /></Labelled>
           <Labelled label="Your notifications go to" hint="One or more addresses, comma-separated. Leave empty to get none."><Input name="notifyTo" defaultValue={mail.notifyTo.join(", ")} placeholder="ida@example.com" /></Labelled>
           <div className="flex flex-col gap-[12px]">

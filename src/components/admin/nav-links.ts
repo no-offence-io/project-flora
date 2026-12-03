@@ -19,6 +19,7 @@ export const GROUPS: { title: string; links: { label: string; href: string }[] }
     title: "Talk",
     links: [
       { label: "Newsletters", href: "/admin/newsletters" },
+      { label: "Automatic emails", href: "/admin/emails" },
       { label: "Journal", href: "/admin/journal" },
       { label: "Subscribers", href: "/admin/subscribers" },
     ],

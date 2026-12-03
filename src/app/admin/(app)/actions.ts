@@ -54,7 +54,7 @@ export async function sendShippingEmail(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!id.startsWith(ORDER_PREFIX)) throw new Error("Invalid order");
   const trackingNumber = String(formData.get("trackingNumber") ?? "").trim().slice(0, 100);
-  const order = await adminClient().fetch<{ orderNumber?: string; language?: string; demo?: boolean; customer?: { email?: string } } | null>(`*[_id == $id][0]{ orderNumber, language, demo, customer }`, { id });
+  const order = await adminClient().fetch<{ orderNumber?: string; language?: string; demo?: boolean; customer?: { email?: string; name?: string } } | null>(`*[_id == $id][0]{ orderNumber, language, demo, customer }`, { id });
   if (!order) throw new Error("Order not found");
   if (order.demo) {
     // Test-mode order: behave as if sent, without emailing a made-up address.
@@ -72,6 +72,7 @@ export async function sendShippingEmail(formData: FormData) {
     await sendShippingNotification({
       orderNumber: order.orderNumber ?? id,
       email: order.customer.email,
+      name: order.customer.name,
       language: order.language === "no" ? "no" : "en",
       trackingNumber,
       trackingUrl: trackingUrlFor(trackingNumber),

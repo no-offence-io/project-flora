@@ -67,6 +67,7 @@ export const PLACES: Place[] = [
   { label: "Shipping", href: "/admin/shipping", where: "Sell", words: "frakt porto zones countries land every country except free shipping weight" },
   { label: "Newsletters", href: "/admin/newsletters", where: "Talk", words: "nyhetsbrev email mail send" },
   { label: "New newsletter", href: "/admin/newsletters/new", where: "Newsletters", words: "write add" },
+  { label: "Automatic emails", href: "/admin/emails", where: "Talk", words: "order confirmation shipping email mail e-post epost text words subject wording template bekreftelse automated welcome sign-in" },
   { label: "Journal", href: "/admin/journal", where: "Talk", words: "blog posts innlegg" },
   { label: "New journal post", href: "/admin/journal/new", where: "Journal", words: "write add blog" },
   { label: "Subscribers", href: "/admin/subscribers", where: "Talk", words: "abonnenter newsletter sign-ups emails" },

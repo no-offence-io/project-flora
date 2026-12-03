@@ -19,7 +19,7 @@ Everything lives in one Sanity dataset. The schema is in `studio/schemaTypes/`.
 | --- | --- |
 | Catalogue | `product` |
 | Pages | `homePage`, `aboutPage`, `vintagePage`, `policyPage`, `faqItem`, `post` (the journal) |
-| Settings | `siteSettings`: shipping, sizing, brand, shop status, analytics. `emailSettings` (private): who emails come from and who is told about orders and errors |
+| Settings | `siteSettings`: shipping, sizing, brand, shop status, analytics. `emailSettings` (private): who emails come from and who is told about orders and errors. `emailTexts` (private): the words of the automatic emails where the owner has changed them |
 | Trade | `order`, `customer`, `discount`, `vippsPayment` |
 | Audience | `subscriber`, `newsletter` |
 | Housekeeping | `notification`, `rateLimit` |
@@ -66,7 +66,7 @@ dashboard warns under Notifications when a visible product has text in English o
 (`src/lib/admin/translations.ts`), since that is how a Norwegian page ends up half in English.
 
 The language switch sets a cookie through a server action, so it works without JavaScript. The
-interface texts (navigation, cart, checkout, emails) come from one dictionary, `src/lib/i18n.ts`:
+interface texts (navigation, cart, checkout) come from one dictionary, `src/lib/i18n.ts`:
 server components call `await getT()`, client components call `useT()`. Add a string by adding a key
 to both languages; TypeScript refuses unknown keys. The dashboard stays in English.
 
@@ -158,6 +158,15 @@ Email goes through Resend's HTTP API (`src/lib/notify.ts`, no SDK): order confir
 notification with a tracking link, sign-in links, the newsletter welcome, and a test set from the
 Setup page. Templates are bilingual and follow the customer's language at the time of ordering.
 Without `RESEND_API_KEY` nothing is sent, and the dashboard says so where it matters.
+
+What these emails say is the owner's to write, under Automatic emails in the dashboard: subject,
+heading, the texts before and after the automatic part, button words and every small label, in both
+languages, next to a preview made by the code that sends the real one, with a test to her own
+address. The standard words live in `src/lib/email-texts.ts`; only what differs from them is stored
+(`emailTexts`, a private document), so a box left alone follows the standard words and an emptied
+one returns to them. `{order}` and `{name}` are filled in where an email has them. Everything
+written is escaped: the order table, the sums, the tracking button and the look cannot be changed
+from a text box.
 
 Newsletters are built from blocks (`src/lib/newsletter-blocks.ts`) in a drag-and-drop editor with a
 live preview. The server renders them (unit-tested) and sends to every subscriber in their language,

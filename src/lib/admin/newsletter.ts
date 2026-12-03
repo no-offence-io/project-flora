@@ -2,6 +2,7 @@ import "server-only";
 import { adminClient } from "./sanity";
 import { parseBlocks, type Block } from "@/lib/newsletter-blocks";
 import { renderNewsletter, sendNewsletter, unsubscribeUrlFor, type NewsletterProduct } from "@/lib/notify";
+import { getEmailTexts } from "@/lib/email-texts-store";
 
 /*
  * A newsletter document → rendered mail per language, and the send loop. Product names are
@@ -30,8 +31,8 @@ export async function productsForNewsletter(ids: string[]): Promise<Record<strin
 export const productIdsIn = (blocks: Block[]) => blocks.flatMap((b) => (b.kind === "products" ? b.ids : []));
 
 export async function renderForLang(blocks: Block[], lang: "en" | "no", unsubscribeUrl: string, editable = false): Promise<string> {
-  const products = await productsForNewsletter(productIdsIn(blocks));
-  return renderNewsletter(blocks, { lang, products, unsubscribeUrl, editable });
+  const [products, texts] = await Promise.all([productsForNewsletter(productIdsIn(blocks)), getEmailTexts()]);
+  return renderNewsletter(blocks, { lang, products, unsubscribeUrl, editable, texts });
 }
 
 export async function sendNewsletterToAll(doc: NewsletterDoc): Promise<number> {
@@ -39,7 +40,7 @@ export async function sendNewsletterToAll(doc: NewsletterDoc): Promise<number> {
   if (!blocks.length) throw new Error("The newsletter is empty");
   const subject = { en: doc.subjectEn ?? "", no: doc.subjectNo || doc.subjectEn || "" };
   if (!subject.en) throw new Error("A subject line is needed before sending");
-  const products = await productsForNewsletter(productIdsIn(blocks));
+  const [products, texts] = await Promise.all([productsForNewsletter(productIdsIn(blocks)), getEmailTexts()]);
   const subscribers = await adminClient().fetch<{ _id: string; email: string; language?: string }[]>(
     `*[_type == "subscriber" && !defined(unsubscribedAt) && defined(email) && demo != true]{ _id, email, language }`,
   );
@@ -50,7 +51,7 @@ export async function sendNewsletterToAll(doc: NewsletterDoc): Promise<number> {
   for (const s of subscribers) {
     const lang = s.language === "no" ? "no" : "en";
     try {
-      const html = renderNewsletter(blocks, { lang, products, unsubscribeUrl: unsubscribeUrlFor(s._id) });
+      const html = renderNewsletter(blocks, { lang, products, unsubscribeUrl: unsubscribeUrlFor(s._id), texts });
       if (await sendNewsletter({ email: s.email, subject: subject[lang] }, html)) sent++;
     } catch (err) {
       console.error(`[newsletter] failed for ${s.email}`, err);

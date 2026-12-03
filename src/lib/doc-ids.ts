@@ -39,6 +39,9 @@ export const subscriberDocIdFromLink = (id: string | undefined): string | null =
 export const NOTIFICATION_PREFIX = "notification.";
 export const notificationDocId = (key: string) => `${NOTIFICATION_PREFIX}${key}`;
 
+/** What Ida has written in place of the standard words of the automatic emails: one document. */
+export const EMAIL_TEXTS_ID = "private.emailTexts";
+
 export const rateLimitDocId = (key: string) => `ratelimit.${key}`;
 
 export const pushSubscriptionDocId = (endpointHash: string) => `pushSubscription.${endpointHash}`;
