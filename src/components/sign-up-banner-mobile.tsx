@@ -10,7 +10,7 @@ import {
 import SignUpForm from "./sign-up-form";
 
 /**
- * Figma "Sign up banner mobile" (194:1023): a 607px rounded card inset by the 24px page margin.
+ * Figma "Sign up banner mobile" (194:1023): a 607px card inset by the 24px page margin, square-cornered (the Figma card is rounded; the owner asked for it square).
  * Figma only draws the clothing (YOGA WEAR™) version; the other variants fall back to the text title.
  */
 export default async function SignUpBannerMobile({
@@ -43,7 +43,7 @@ export default async function SignUpBannerMobile({
   return (
     <section
       data-keep-colors
-      className={`relative mx-[24px] flex h-[607px] flex-col items-center justify-center gap-[24px] overflow-hidden rounded-[12px] bg-black p-[24px] text-white ${className}`}
+      className={`relative mx-[24px] flex h-[607px] flex-col items-center justify-center gap-[24px] overflow-hidden bg-black p-[24px] text-white ${className}`}
     >
       {/* signup-bg-mobile.jpg is the mirrored part of the photo in the Figma crop, under a 41% black
           overlay. A pre-cut file, not the whole photo zoomed to 224% and clipped, which iPhone

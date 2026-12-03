@@ -50,7 +50,7 @@ export default async function SignUpBannerDesktop({
     <section
       data-keep-colors
       className={`relative flex flex-col items-center justify-center overflow-hidden text-white ${
-        isSmaller ? "mx-[42px] h-[673px] rounded-[24px]" : "h-[891px] w-full"
+        isSmaller ? "mx-[42px] h-[673px]" : "h-[891px] w-full"
       } ${className}`}
     >
       {/* Photo, mirrored horizontally as in Figma, drifting with parallax under the diagonal darkening gradient */}
