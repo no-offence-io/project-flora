@@ -1,6 +1,7 @@
 "use server";
 
 import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { z } from "zod";
 import { getLanguage } from "./language";
 import { sendNewsletterWelcome } from "./notify";
@@ -33,10 +34,16 @@ export async function subscribe(_prev: SignUpState, formData: FormData): Promise
       return { status: "ok" };
     }
     await client.create({ _id: id, _type: "subscriber", email, language, signedUpAt: new Date().toISOString() });
-    sendNewsletterWelcome(email, language).catch(async (err) => {
-      console.error("[newsletter] welcome email failed", err);
-      const { notice } = await import("./notices");
-      await notice({ kind: "warning", source: "email", title: `Welcome email to ${email} failed`, detail: err instanceof Error ? err.message : String(err), href: "/admin/subscribers" });
+    // Sent once the answer is on its way, and waited for: a send that is only started is cut off
+    // when the server goes to sleep after answering, and the email never leaves.
+    after(async () => {
+      try {
+        await sendNewsletterWelcome(email, language);
+      } catch (err) {
+        console.error("[newsletter] welcome email failed", err);
+        const { notice } = await import("./notices");
+        await notice({ kind: "warning", source: "email", title: `Welcome email to ${email} failed`, detail: err instanceof Error ? err.message : String(err), href: "/admin/subscribers" });
+      }
     });
     return { status: "ok" };
   } catch (err) {
