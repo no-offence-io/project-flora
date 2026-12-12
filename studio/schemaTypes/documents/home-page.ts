@@ -37,6 +37,12 @@ export const homePage = defineType({
           options: {list: ['left', 'center'], layout: 'radio'},
           initialValue: 'left',
         }),
+        defineField({
+          name: 'intro',
+          title: 'Text at the bottom of the video',
+          description: 'Left empty, the shop shows its standard words.',
+          type: 'internationalizedArrayText',
+        }),
       ],
     }),
     defineField({name: 'productsTitle', title: 'Products section title', type: 'internationalizedArrayString'}),

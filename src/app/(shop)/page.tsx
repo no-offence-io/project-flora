@@ -12,7 +12,7 @@ export default async function Home() {
   const [products, home] = await Promise.all([getProducts(), getHomePage()]);
   return (
     <div className="flex flex-col gap-[60px] pb-[60px] md:gap-[120px] md:pb-[120px]">
-      <FrontHero logoPosition={home.hero.logoPosition} videoSrc={home.hero.videoSrc} videoFit={home.hero.videoFit} />
+      <FrontHero logoPosition={home.hero.logoPosition} videoSrc={home.hero.videoSrc} videoFit={home.hero.videoFit} intro={home.hero.intro} />
 
       <div id="all-items">
         {/* The first few, then a slide that leads to all of them. */}

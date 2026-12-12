@@ -13,7 +13,10 @@ export default async function FrontHeroMobile({
   className = "",
   videoSrc = "/hero/front-hero-720.mp4",
   videoFit,
+  intro,
 }: {
+  /** Written in the dashboard (Front page); empty or missing shows the standard words. */
+  intro?: string;
   /** Let the background video drift as you scroll. */
   parallax?: boolean;
   videoSrc?: string;
@@ -62,7 +65,7 @@ export default async function FrontHeroMobile({
       </header>
 
       <div className="relative flex w-full flex-col items-center gap-[24px]">
-        <p className="w-full font-gotham text-paragraph">{t("hero.intro")}</p>
+        <p className="w-full whitespace-pre-line font-gotham text-paragraph">{intro || t("hero.intro")}</p>
         <ScrollCue />
       </div>
     </section>

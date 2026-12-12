@@ -545,6 +545,7 @@ export async function saveFrontPage(formData: FormData) {
       "hero.videoY": video ? videoFit.y : null,
       "hero.videoUrl": String(formData.get("videoUrl") ?? "").trim() || null,
       "hero.logoPosition": formData.get("logoPosition") === "center" ? "center" : "left",
+      "hero.intro": readLocalizedString(formData, "heroIntro", "text").map((v) => ({ ...v, value: (v.value ?? "").replace(/\r\n?/g, "\n") })),
       productsTitle: readLocalizedString(formData, "productsTitle"),
       "values.title": readLocalizedString(formData, "valuesTitle"),
       "values.intro": readLocalizedString(formData, "valuesIntro", "text"),

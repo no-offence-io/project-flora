@@ -42,7 +42,10 @@ export default async function FrontHeroDesktop({
   className = "",
   videoSrc = "/hero/front-hero-1080.mp4",
   videoFit,
+  intro,
 }: {
+  /** Written in the dashboard (Front page); empty or missing shows the standard words. */
+  intro?: string;
   /** Let the background video drift as you scroll. */
   parallax?: boolean;
   videoSrc?: string;
@@ -111,7 +114,7 @@ export default async function FrontHeroDesktop({
 
         {/* Equal side columns keep the cue on the page's centre; the intro narrows before it could touch it. */}
         <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-[24px]">
-          <p className="max-w-[521px] font-gotham text-paragraph">{t("hero.intro")}</p>
+          <p className="max-w-[521px] whitespace-pre-line font-gotham text-paragraph">{intro || t("hero.intro")}</p>
           <ScrollCue />
         </div>
       </div>

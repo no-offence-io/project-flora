@@ -8,8 +8,11 @@ export default function FrontHero({
   logoPosition = "left",
   videoSrc,
   videoFit,
+  intro,
 }: {
   parallax?: boolean;
+  /** The text at the foot of the hero, from the dashboard; without one each hero shows the standard words. */
+  intro?: string;
   /** A video uploaded or linked in the admin; without one each hero plays its built-in file. */
   videoSrc?: string;
   videoFit?: MediaTransform;
@@ -19,10 +22,10 @@ export default function FrontHero({
   return (
     <>
       <div className="md:hidden">
-        <FrontHeroMobile parallax={parallax} videoSrc={videoSrc} videoFit={videoFit} />
+        <FrontHeroMobile parallax={parallax} videoSrc={videoSrc} videoFit={videoFit} intro={intro} />
       </div>
       <div className="hidden md:block">
-        <FrontHeroDesktop parallax={parallax} logoPosition={logoPosition} videoSrc={videoSrc} videoFit={videoFit} />
+        <FrontHeroDesktop parallax={parallax} logoPosition={logoPosition} videoSrc={videoSrc} videoFit={videoFit} intro={intro} />
       </div>
     </>
   );

@@ -226,20 +226,20 @@ export async function getSizingSettings(): Promise<SizingSettings> {
 // ---- pages ------------------------------------------------------------------------------------
 
 const HOME_QUERY = defineQuery(`*[_id == "homePage"][0]{
-  "hero": { "videoSrc": coalesce(hero.video.asset->url, hero.videoUrl), "logoPosition": hero.logoPosition, "videoFit": { "scale": hero.videoScale, "x": hero.videoX, "y": hero.videoY } },
+  "hero": { "videoSrc": coalesce(hero.video.asset->url, hero.videoUrl), "logoPosition": hero.logoPosition, "intro": ${L("hero.intro")}, "videoFit": { "scale": hero.videoScale, "x": hero.videoX, "y": hero.videoY } },
   "productsTitle": ${L("productsTitle")},
   "values": { "title": ${L("values.title")}, "intro": ${L("values.intro")},
     "items": values.items[]{ "title": ${L("title")}, "description": ${L("description")}, "image": ${IMG("image")} } }
 }`);
 
-export type HomeHero = { /** An uploaded or linked video; `undefined` means the site's built-in one. */ videoSrc?: string; /** How the uploaded video sits in the hero, from the media editor. */ videoFit?: MediaTransform; logoPosition: "left" | "center" };
+export type HomeHero = { /** An uploaded or linked video; `undefined` means the site's built-in one. */ videoSrc?: string; /** How the uploaded video sits in the hero, from the media editor. */ videoFit?: MediaTransform; logoPosition: "left" | "center"; /** The text at the foot of the hero, written in the dashboard; empty means the standard words. */ intro: string };
 
 export async function getHomePage(): Promise<{ hero: HomeHero; productsTitle: string; values: { title: string; intro: string; items: ScrollyValue[] } }> {
   const lang = await getLanguage();
   const { data } = await sanityFetch({ query: HOME_QUERY, params: { lang }, stega: false, tags: [CONTENT_TAG] });
-  const d = (data ?? {}) as { hero?: { videoSrc?: string | null; logoPosition?: string | null; videoFit?: { scale?: number | null; x?: number | null; y?: number | null } | null } | null; productsTitle?: string | null; values?: { title?: string | null; intro?: string | null; items?: { title?: string | null; description?: string | null; image?: RawImage | null }[] | null } | null };
+  const d = (data ?? {}) as { hero?: { videoSrc?: string | null; logoPosition?: string | null; intro?: string | null; videoFit?: { scale?: number | null; x?: number | null; y?: number | null } | null } | null; productsTitle?: string | null; values?: { title?: string | null; intro?: string | null; items?: { title?: string | null; description?: string | null; image?: RawImage | null }[] | null } | null };
   return {
-    hero: { videoSrc: d.hero?.videoSrc ?? undefined, videoFit: d.hero?.videoSrc ? parseTransform(d.hero?.videoFit) : undefined, logoPosition: d.hero?.logoPosition === "center" ? "center" : "left" },
+    hero: { videoSrc: d.hero?.videoSrc ?? undefined, videoFit: d.hero?.videoSrc ? parseTransform(d.hero?.videoFit) : undefined, logoPosition: d.hero?.logoPosition === "center" ? "center" : "left", intro: (d.hero?.intro ?? "").trim() },
     productsTitle: d.productsTitle ?? "All items",
     values: {
       title: d.values?.title ?? "Values",

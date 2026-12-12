@@ -5,12 +5,13 @@ import { getText, type LocalizedString } from "@/lib/admin/localized";
 import { adminClient } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
 import SafeForm from "@/components/admin/safe-form";
+import { translator } from "@/lib/i18n";
 
 type Pic = { _ref: string; url: string } | null;
 type Vid = { _ref: string; url: string; filename?: string } | null;
 type ValueItem = { _key: string; title?: LocalizedString; description?: LocalizedString; image?: Pic };
 type Home = {
-  hero?: { video?: Vid; videoUrl?: string; logoPosition?: string };
+  hero?: { video?: Vid; videoUrl?: string; logoPosition?: string; intro?: LocalizedString };
   productsTitle?: LocalizedString;
   values?: { title?: LocalizedString; intro?: LocalizedString; items?: ValueItem[] };
 };
@@ -27,6 +28,7 @@ export default async function FrontPageEditor({ searchParams }: { searchParams: 
   const h = (await adminClient().fetch<Home | null>(QUERY)) ?? {};
   // One slot per existing value plus an empty one to add the next.
   const slots: (ValueItem | null)[] = [...(h.values?.items ?? []), null];
+  const standard = translator("en")("hero.intro");
 
   return (
     <>
@@ -50,6 +52,8 @@ export default async function FrontPageEditor({ searchParams }: { searchParams: 
                 <option value="center">Centre</option>
               </Select>
             </Labelled>
+            <Bilingual name="heroIntro" label="Text at the bottom of the video" en={getText(h.hero?.intro, "en")} no={getText(h.hero?.intro, "no")} multiline rows={5} />
+            <Muted className="text-[11px]">Leave both boxes empty to use the standard words: “{standard}”</Muted>
           </div>
         </Card>
 
