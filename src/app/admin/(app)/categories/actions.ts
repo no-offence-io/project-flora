@@ -5,12 +5,17 @@ import { redirect } from "next/navigation";
 import { adminClient } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
 import { CONTENT_TAG } from "@/lib/catalog";
-import { checkCategories, countByCategory, parseCategories, toStored, type Category, type CategoryRow } from "@/lib/categories";
+import { checkCategories, countByCategory, parseCategories, toStored, withoutCategories, type Category, type CategoryRow } from "@/lib/categories";
 
 /**
  * Saves the list of categories as the dashboard posted it: names, order, new ones and removals.
  * Every rule is in lib/categories.ts; this reads the form, counts how many products each category
  * has (so one in use cannot be removed by accident) and stores the result on the settings document.
+ *
+ * A category with products in it goes only when the form names it (`catDrop`, set once Ida has
+ * said yes to "take it off its products"). It is then taken off those products in the same save
+ * as the list itself, so the shop never shows a product in a category that is no longer there.
+ * The products stay in the shop, in their other categories.
  */
 export async function saveCategories(formData: FormData) {
   await requireAdmin();
@@ -19,20 +24,29 @@ export async function saveCategories(formData: FormData) {
   for (let i = 0; i < Math.min(Number(formData.get("catCount")) || 0, 100); i++) rows.push({ key: text(`catKey_${i}`), parentKey: text(`catParent_${i}`), id: text(`catId_${i}`), en: text(`catEn_${i}`), no: text(`catNo_${i}`) });
 
   const client = adminClient();
-  const [stored, used] = await Promise.all([client.fetch<unknown>(`*[_id == "siteSettings"][0].categories`), client.fetch<{ category?: string | null; categories?: string[] | null }[]>(`*[_type == "product" && !(_id in path("drafts.**"))]{ category, categories }`)]);
+  const [stored, used] = await Promise.all([client.fetch<unknown>(`*[_id == "siteSettings"][0].categories`), client.fetch<{ _id: string; category?: string | null; categories?: string[] | null }[]>(`*[_type == "product" && !(_id in path("drafts.**"))]{ _id, category, categories }`)]);
   const inUse = countByCategory(used);
 
-  const result = checkCategories(rows, inUse, parseCategories(stored));
+  const result = checkCategories(rows, inUse, parseCategories(stored), formData.getAll("catDrop").map(String));
   if ("error" in result) redirect(`/admin/categories?error=${encodeURIComponent(result.error)}`);
 
   await client.createIfNotExists({ _id: "siteSettings", _type: "siteSettings" });
-  await client.patch("siteSettings").set({ categories: toStored(result.categories) }).commit({ autoGenerateArrayKeys: false });
+  // The list and the products it is taken off, in one go: all of it is saved or none of it.
+  let tx = client.transaction().patch("siteSettings", (p) => p.set({ categories: toStored(result.categories) }));
+  let changed = 0;
+  for (const product of used) {
+    const next = withoutCategories(product, result.removed);
+    if (!next) continue;
+    changed++;
+    tx = tx.patch(product._id, (p) => (next.category ? p.set({ categories: next.categories, category: next.category }) : p.set({ categories: next.categories }).unset(["category"])));
+  }
+  await tx.commit({ autoGenerateArrayKeys: false });
   revalidatePath("/admin/categories");
   revalidatePath("/admin/products", "layout");
   // The shop reads its categories through the content tag; expiring it here puts a new or renamed
   // category in the filter on the very next visit, without waiting for the content webhook.
   updateTag(CONTENT_TAG);
-  redirect("/admin/categories?saved=1");
+  redirect(`/admin/categories?saved=${changed > 0 ? changed : 1}${changed > 0 ? "&off=1" : ""}`);
 }
 
 /**

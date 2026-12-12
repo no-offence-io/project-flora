@@ -136,12 +136,40 @@ export type CategoryRow = { id: string; en: string; no: string; key?: string; pa
  * be removed until they have been moved. A row left entirely empty is simply dropped. A category
  * can sit under a top-level one; anything else it is put under is ignored and it stays top-level.
  */
-export function checkCategories(rows: CategoryRow[], inUse: Record<string, number>, existing: Category[]): { categories: Category[] } | { error: string } {
+/**
+ * The shop's filter starts with its own "All" ("Alle" in Norwegian), which shows everything. A
+ * category called the same sits in the list as a second "All", so a new or renamed category may
+ * not take that name. One already called that stays as it is until it is renamed or taken out.
+ */
+const RESERVED = { en: "all", no: "alle" } as const;
+
+/**
+ * What a product's categories become when some categories are taken out of the shop: the same
+ * list without them, and its main category the first that is left. `null` when the product is in
+ * none of them and stays as it is.
+ */
+export function withoutCategories(product: { categories?: unknown; category?: unknown } | null | undefined, gone: Iterable<string>): { categories: string[]; category: string | null } | null {
+  const out = new Set(gone);
+  const before = categoriesOf(product);
+  if (!before.some((id) => out.has(id))) return null;
+  const categories = before.filter((id) => !out.has(id));
+  return { categories, category: categories[0] ?? null };
+}
+
+/**
+ * The list as the dashboard posted it, checked. A category with products in it can only go when
+ * it is named in `drop`: the dashboard asks first ("take it off its 17 products?") and says so
+ * with the form, so a stale or mistaken form can never empty a category by accident. `removed`
+ * lists the stored categories that are no longer there.
+ */
+export function checkCategories(rows: CategoryRow[], inUse: Record<string, number>, existing: Category[], drop: Iterable<string> = []): { categories: Category[]; removed: string[] } | { error: string } {
   const filled = rows.map((r) => ({ id: r.id.trim(), en: r.en.trim().replace(/\s+/g, " "), no: r.no.trim().replace(/\s+/g, " "), key: r.key ?? "", parentKey: r.parentKey ?? "" })).filter((r) => r.en || r.no);
   if (!filled.length) return { error: "The shop needs at least one category." };
   if (filled.length > MAX_CATEGORIES) return { error: `That is more than ${MAX_CATEGORIES} categories. Fewer are easier to shop from.` };
 
   const known = new Set(existing.map((c) => c.id));
+  const stored = new Map(existing.map((c) => [c.id, c]));
+  const dropping = new Set(drop);
   const ids = new Set<string>();
   const idOfKey = new Map<string, string>();
   const names = { en: new Set<string>(), no: new Set<string>() };
@@ -154,6 +182,9 @@ export function checkCategories(rows: CategoryRow[], inUse: Record<string, numbe
       const key = row[lang].toLowerCase();
       if (names[lang].has(key)) return { error: `Two categories are called "${row[lang]}". Give one of them another name.` };
       names[lang].add(key);
+      // New, or given this name just now: the one that already has it is left alone.
+      const before = stored.get(row.id)?.[lang].toLowerCase();
+      if (key === RESERVED[lang] && before !== key) return { error: `The shop's filter already starts with "${row[lang]}", which shows everything. Give this category another name.` };
     }
     // A row keeps its id if it is one we stored; anything else is new and gets one from its name.
     const id = known.has(row.id) && !ids.has(row.id) ? row.id : newCategoryId(row.en, [...known, ...ids]);
@@ -162,11 +193,12 @@ export function checkCategories(rows: CategoryRow[], inUse: Record<string, numbe
     categories.push({ id, en: row.en, no: row.no, parentKey: row.parentKey });
   }
 
-  for (const gone of existing.filter((c) => !ids.has(c.id))) {
+  const removed = existing.filter((c) => !ids.has(c.id));
+  for (const gone of removed) {
     const n = inUse[gone.id] ?? 0;
-    if (n > 0) return { error: `${n === 1 ? "One product is" : `${n} products are`} still in "${gone.en}". Move ${n === 1 ? "it" : "them"} to another category before removing it.` };
+    if (n > 0 && !dropping.has(gone.id)) return { error: `${n === 1 ? "One product is" : `${n} products are`} still in "${gone.en}". Press Remove on it again and say yes to taking it off ${n === 1 ? "that product" : "those products"}, or move ${n === 1 ? "it" : "them"} to another category first.` };
   }
-  return { categories: inShownOrder(categories.map(({ parentKey, ...c }) => ({ ...c, ...(idOfKey.get(parentKey) ? { parent: idOfKey.get(parentKey) } : {}) }))) };
+  return { removed: removed.map((c) => c.id), categories: inShownOrder(categories.map(({ parentKey, ...c }) => ({ ...c, ...(idOfKey.get(parentKey) ? { parent: idOfKey.get(parentKey) } : {}) }))) };
 }
 
 /* ---- a product's categories ------------------------------------------------------------------ */

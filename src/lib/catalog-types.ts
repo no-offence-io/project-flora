@@ -1,6 +1,7 @@
 import type { ProductColor, SlideshowProduct } from "@/components/products-slideshow";
 import { parseTransform, type MediaTransform } from "./media-transform";
 import { formatNok } from "@/lib/money";
+import type { CareRow } from "./care";
 import { priceRange, struckPrice } from "./colour-prices";
 import type { RichBlock } from "./rich-text";
 
@@ -78,6 +79,8 @@ export type Product = {
   colors: ProductColor[];
   images: ProductImage[];
   specs: ProductSpec[];
+  /** Its care lines as made in the dashboard (lib/care.ts): a symbol each, and a text in the visitor's language where one was written. */
+  care: CareRow[];
 };
 
 /** Lifestyle photos shown under a product; not editable content, so they stay with the code. `alt` is a dictionary key (i18n.ts). */

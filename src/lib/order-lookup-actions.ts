@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { trackingLink } from "./carriers";
 import { client } from "@/sanity/lib/client";
 import { count, overLimit } from "./rate-limit";
 
@@ -29,9 +30,9 @@ export async function lookupOrder(_prev: LookupState, formData: FormData): Promi
   // A number and an address can be guessed at together; after a run of misses the visitor waits.
   if (await overLimit("lookup")) return { status: "notFound" };
   const { number, email } = parsed.data;
-  const o = await client.withConfig({ useCdn: false }).fetch<Omit<OrderView, "trackingUrl"> | null>(
+  const o = await client.withConfig({ useCdn: false }).fetch<(Omit<OrderView, "trackingUrl"> & { carrier?: string }) | null>(
     `*[_type == "order" && orderNumber == $number && lower(customer.email) == $email][0]{
-      orderNumber, status, orderedAt, trackingNumber, totalOre,
+      orderNumber, status, orderedAt, trackingNumber, carrier, totalOre,
       "items": items[]{ name, quantity, size, colour, "measurements": coalesce(measurements[]{ label, value }, []) }
     }`,
     { number, email },
@@ -40,6 +41,6 @@ export async function lookupOrder(_prev: LookupState, formData: FormData): Promi
     await count("lookup");
     return { status: "notFound" };
   }
-  const { trackingUrlFor } = await import("./notify");
-  return { status: "found", order: { ...o, items: o.items ?? [], trackingUrl: o.trackingNumber ? trackingUrlFor(o.trackingNumber) : undefined } };
+  const { carrier, ...order } = o;
+  return { status: "found", order: { ...order, items: o.items ?? [], trackingUrl: trackingLink(carrier, o.trackingNumber)?.url } };
 }

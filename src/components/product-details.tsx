@@ -31,7 +31,7 @@ export default function ProductDetails({ product, sizing, soldOutLabel, classNam
         <div className="flex flex-col gap-[24px]">
           <ProductOptions product={product} sizing={sizing} specs={product.specs} />
         </div>
-        <CareInstructions layout="responsive" className="text-black/50 md:text-black" />
+        <CareInstructions layout="responsive" care={product.care} className="text-black/50 md:text-black" />
       </div>
     </div>
   );

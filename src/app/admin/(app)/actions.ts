@@ -12,6 +12,8 @@ import { cleanRich, plainOf } from "@/lib/rich-text";
 import { adminClient, kronerToOre } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
 import { type ImageValue, readFit, readImageField, readVideoField, uploadImage, uploadVideo } from "@/lib/admin/media";
+import { careTextToKeep, cleanCareIcon, MAX_CARE_ROWS } from "@/lib/care";
+import { cleanCarrier, DEFAULT_CARRIER } from "@/lib/carriers";
 import { chosenCategories, cleanTags, parseCategories } from "@/lib/categories";
 import { FONT_CHOICES } from "@/lib/brand-shared";
 import { ORDER_STATUSES } from "@/lib/order-status";
@@ -54,20 +56,22 @@ export async function sendShippingEmail(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!id.startsWith(ORDER_PREFIX)) throw new Error("Invalid order");
   const trackingNumber = String(formData.get("trackingNumber") ?? "").trim().slice(0, 100);
+  // Who carries it: the email's button and the customer's own order page follow this.
+  const carrier = cleanCarrier(formData.get("carrier"));
   const order = await adminClient().fetch<{ orderNumber?: string; language?: string; demo?: boolean; customer?: { email?: string; name?: string } } | null>(`*[_id == $id][0]{ orderNumber, language, demo, customer }`, { id });
   if (!order) throw new Error("Order not found");
   if (order.demo) {
     // Test-mode order: behave as if sent, without emailing a made-up address.
-    await adminClient().patch(id).set({ trackingNumber, status: "shipped", shippingEmailSentAt: new Date().toISOString() }).commit();
+    await adminClient().patch(id).set({ trackingNumber, carrier, status: "shipped", shippingEmailSentAt: new Date().toISOString() }).commit();
     revalidatePath(`/admin/orders/${id}`);
     redirect(`/admin/orders/${id}?sent=1`);
   }
 
-  const { emailConfigured, sendShippingNotification, trackingUrlFor } = await import("@/lib/notify");
+  const { emailConfigured, sendShippingNotification } = await import("@/lib/notify");
   if (!emailConfigured()) redirect(`/admin/orders/${id}?error=${encodeURIComponent("Email isn't connected yet — see Setup.")}`);
   if (!order.customer?.email) redirect(`/admin/orders/${id}?error=${encodeURIComponent("This order has no customer email.")}`);
 
-  await adminClient().patch(id).set({ trackingNumber, status: "shipped" }).commit();
+  await adminClient().patch(id).set({ trackingNumber, carrier, status: "shipped" }).commit();
   try {
     await sendShippingNotification({
       orderNumber: order.orderNumber ?? id,
@@ -75,7 +79,7 @@ export async function sendShippingEmail(formData: FormData) {
       name: order.customer.name,
       language: order.language === "no" ? "no" : "en",
       trackingNumber,
-      trackingUrl: trackingUrlFor(trackingNumber),
+      carrier,
     });
   } catch (err) {
     console.error("[admin] shipping email failed", err);
@@ -163,7 +167,7 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
   // Then a Norwegian text from before is let go when the English it translated changes.
   const quietNorwegian = formData.get("showNorwegian") !== "on";
   type Stored = { _key: string; value?: unknown }[];
-  const before = id && quietNorwegian ? await client.fetch<{ description?: Stored; specs?: { _key: string; label?: Stored; value?: Stored }[]; colors?: { _key: string; name?: Stored }[] } | null>(`*[_id == $id][0]{ description, "specs": specs[]{ _key, label, value }, "colors": colors[]{ _key, name } }`, { id }) : null;
+  const before = id && quietNorwegian ? await client.fetch<{ description?: Stored; careRows?: { _key: string; text?: Stored }[]; specs?: { _key: string; label?: Stored; value?: Stored }[]; colors?: { _key: string; name?: Stored }[] } | null>(`*[_id == $id][0]{ description, "careRows": careRows[]{ _key, text }, "specs": specs[]{ _key, label, value }, "colors": colors[]{ _key, name } }`, { id }) : null;
   const fresh = <T extends { _key: string; value?: unknown }>(next: T[], stored: Stored | undefined): T[] => (before ? withoutStaleNorwegian(next, stored) : next);
 
   // The description comes formatted from the editor (lib/rich-text.ts); the plain text is made from
@@ -195,6 +199,22 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
   });
   const description = { description: plainDescription, descriptionRich: richEntries };
 
+  // The care lines, in the order shown: a symbol each, and the text where it says something else
+  // than the symbol's standard words (lib/care.ts). No lines is a choice too: the row is left out.
+  let careRows: { _key: string; _type: "careRow"; icon: string; text: ReturnType<typeof readLocalizedString> }[] | null = null;
+  if (formData.get("careSet") === "1") {
+    careRows = [];
+    for (let i = 0; i < Math.min(Number(formData.get("careCount")) || 0, MAX_CARE_ROWS); i++) {
+      const icon = cleanCareIcon(formData.get(`careIcon_${i}`));
+      const key = String(formData.get(`careKey_${i}`) ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+      const written = fresh(readLocalizedString(formData, `careText_${i}`), before?.careRows?.find((r) => r._key === key)?.text);
+      const keep = careTextToKeep(icon, written.find((v) => v._key === "en")?.value, written.find((v) => v._key === "no")?.value);
+      if (!keep) continue;
+      const text = (["en", "no"] as const).flatMap((lang) => (keep[lang] ? [{ _key: lang, _type: "internationalizedArrayStringValue" as const, value: keep[lang] }] : []));
+      careRows.push({ _key: key || `c${Date.now().toString(36)}${i}`, _type: "careRow", icon, text });
+    }
+  }
+
   const fields = {
     name,
     slug: { _type: "slug", current: slug },
@@ -215,6 +235,9 @@ async function writeProduct(formData: FormData, id: string): Promise<string> {
     vintage: formData.get("vintage") === "on",
     vintageLayout: formData.get("vintageLayout") === "plain" ? "plain" : "card",
     visible: formData.get("visible") === "on",
+    // The care lines (see below). A form from before the Care card existed (an old page still
+    // open) says nothing about them and changes nothing.
+    ...(careRows ? { careRows } : {}),
   };
 
   // Sizes, one per row in the order shown. Several typed in one box ("xs, s, m") become one each, and
@@ -726,7 +749,7 @@ export async function sendTestEmails() {
       ],
       totals: { subtotalOre: 347000, discountOre: 34700, discountCode: "WELCOME10", shippingOre: 0, vatIncludedOre: 62460, totalOre: 312300 },
     });
-    await notify.sendShippingNotification({ orderNumber: "FL-TEST0001", email: admin.email, language: "en", trackingNumber: "TESTNO123456789", trackingUrl: notify.trackingUrlFor("TESTNO123456789") });
+    await notify.sendShippingNotification({ orderNumber: "FL-TEST0001", email: admin.email, language: "en", trackingNumber: "YT2412345678901234", carrier: DEFAULT_CARRIER });
     await notify.sendNewsletterWelcome(admin.email, "en");
   } catch (err) {
     redirect(`/admin/setup?error=${encodeURIComponent(err instanceof Error ? err.message : "Sending failed")}`);

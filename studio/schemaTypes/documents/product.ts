@@ -253,6 +253,35 @@ export const product = defineType({
     }),
 
     defineField({
+      name: 'careRows',
+      title: 'Care lines',
+      description: 'The care symbols shown under Add To Cart, made in the dashboard. Never set = the standard four; an empty list = none.',
+      type: 'array',
+      of: [
+        defineArrayMember({
+          name: 'careRow',
+          title: 'Care line',
+          type: 'object',
+          fields: [
+            defineField({
+              name: 'icon',
+              title: 'Symbol',
+              type: 'string',
+              options: {list: ['wash30', 'iron', 'noBleach', 'noTumble', 'handWash', 'noWash', 'lineDry', 'noIron', 'dryClean', 'wipe', 'dot']},
+            }),
+            defineField({
+              name: 'text',
+              title: 'Text',
+              description: "Empty = the symbol's standard words, in the shop's language.",
+              type: 'internationalizedArrayString',
+            }),
+          ],
+          preview: {select: {title: 'icon', subtitle: 'text.0.value'}},
+        }),
+      ],
+    }),
+
+    defineField({
       name: 'specs',
       title: 'Details list',
       description: 'The rows under the price on the product page (material, fit, care…).',

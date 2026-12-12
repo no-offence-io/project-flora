@@ -7,6 +7,8 @@ export type CustomerOrder = {
   status: string;
   orderedAt: string;
   trackingNumber?: string;
+  /** Who carries it (lib/carriers.ts). */
+  carrier?: string;
   totalOre: number;
   subtotalOre?: number;
   shippingOre?: number;
@@ -16,7 +18,7 @@ export type CustomerOrder = {
   address?: string;
 };
 
-const FIELDS = `_id, orderNumber, status, orderedAt, trackingNumber, totalOre, subtotalOre, shippingOre, discountOre, vatIncludedOre, "address": customer.address,
+const FIELDS = `_id, orderNumber, status, orderedAt, trackingNumber, carrier, totalOre, subtotalOre, shippingOre, discountOre, vatIncludedOre, "address": customer.address,
   "items": items[]{ name, quantity, unitPriceOre, size, colour, "image": coalesce(image, product->images[0].asset->url), "measurements": coalesce(measurements[]{ label, value }, []) }`;
 
 /** Only ever called with the signed-in session's email — never an email from a request. */

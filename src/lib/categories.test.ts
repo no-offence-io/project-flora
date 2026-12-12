@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { withoutCategories } from "./categories";
 import { categoriesOf, categoryLabel, checkCategories, childrenOf, chosenCategories, cleanTags, countByCategory, DEFAULT_CATEGORIES, foundUnder, inShownOrder, labelFor, newCategoryId, parseCategories, sharingFirst, toStored, withChildren } from "./categories";
 
 const names = (en: string, no?: string) => [{ _key: "en", value: en }, ...(no ? [{ _key: "no", value: no }] : [])];
@@ -95,10 +96,11 @@ describe("checkCategories", () => {
     expect(err(checkCategories([{ id: "Tops", en: "Tops", no: "Topper" }, { id: "", en: "Shirts", no: "topper" }], {}, existing))).toMatch(/Two categories are called "topper"/);
   });
 
-  it("will not remove a category that still has products in it", () => {
+  it("will not remove a category that still has products in it, unless that was asked for", () => {
     const without = rows().filter((c) => c.id !== "Skirts");
-    expect(err(checkCategories(without, { Skirts: 3 }, existing))).toBe('3 products are still in "Skirts". Move them to another category before removing it.');
-    expect(err(checkCategories(without, { Skirts: 1 }, existing))).toBe('One product is still in "Skirts". Move it to another category before removing it.');
+    expect(err(checkCategories(without, { Skirts: 3 }, existing))).toBe('3 products are still in "Skirts". Press Remove on it again and say yes to taking it off those products, or move them to another category first.');
+    expect(err(checkCategories(without, { Skirts: 1 }, existing))).toBe('One product is still in "Skirts". Press Remove on it again and say yes to taking it off that product, or move it to another category first.');
+    expect(ok(checkCategories(without, { Skirts: 3 }, existing, ["Skirts"])).map((c) => c.id)).toEqual(["Accessories", "Pants", "Sets", "Tops"]);
     expect(ok(checkCategories(without, { Skirts: 0, Tops: 5 }, existing)).map((c) => c.id)).toEqual(["Accessories", "Pants", "Sets", "Tops"]);
   });
 
@@ -221,5 +223,84 @@ describe("sub-categories", () => {
     expect(inShownOrder([{ id: "a", en: "Ærmer", no: "Ærmer" }, { id: "b", en: "Øko", no: "Øko" }, { id: "c", en: "Zz", no: "Zz" }], "no").map((c) => c.id)).toEqual(["c", "a", "b"]);
     // Upper or lower case makes no difference; numbers count as numbers.
     expect(inShownOrder([{ id: "b", en: "bags", no: "" }, { id: "a", en: "Accessories", no: "" }, { id: "10", en: "Size 10", no: "" }, { id: "9", en: "Size 9", no: "" }]).map((c) => c.id)).toEqual(["a", "b", "9", "10"]);
+  });
+});
+
+describe("removing a category that has products", () => {
+  const existing = [
+    { id: "all", en: "All", no: "Alle" },
+    { id: "bags", en: "Bags", no: "Vesker" },
+    { id: "tops", en: "Tops", no: "Topper" },
+  ];
+  const rest = [
+    { id: "bags", en: "Bags", no: "Vesker" },
+    { id: "tops", en: "Tops", no: "Topper" },
+  ];
+
+  it("is refused unless the dashboard says the question was answered with yes", () => {
+    const r = checkCategories(rest, { all: 17 }, existing);
+    expect("error" in r && r.error).toMatch(/17 products are still in "All"/);
+    const one = checkCategories(rest, { all: 1 }, existing);
+    expect("error" in one && one.error).toMatch(/One product is still in "All"/);
+  });
+
+  it("goes through when it is named, and says which categories went", () => {
+    const r = checkCategories(rest, { all: 17 }, existing, ["all"]);
+    expect("error" in r).toBe(false);
+    if ("error" in r) return;
+    expect(r.removed).toEqual(["all"]);
+    expect(r.categories.map((c) => c.id)).toEqual(["bags", "tops"]);
+  });
+
+  it("does not let a yes for one category empty another", () => {
+    const r = checkCategories([{ id: "tops", en: "Tops", no: "Topper" }], { all: 17, bags: 3 }, existing, ["all"]);
+    expect("error" in r && r.error).toMatch(/3 products are still in "Bags"/);
+  });
+
+  it("removes an empty one without being asked, as before, and reports nothing removed when nothing went", () => {
+    const r = checkCategories(rest, {}, existing);
+    expect("error" in r ? null : r.removed).toEqual(["all"]);
+    const same = checkCategories(existing, { all: 17 }, existing);
+    expect("error" in same ? null : same.removed).toEqual([]);
+  });
+
+  it("takes the category off a product and keeps its others, the first left becoming its main one", () => {
+    expect(withoutCategories({ categories: ["all", "bags", "tops"], category: "all" }, ["all"])).toEqual({ categories: ["bags", "tops"], category: "bags" });
+    expect(withoutCategories({ categories: ["bags", "all"], category: "bags" }, ["all"])).toEqual({ categories: ["bags"], category: "bags" });
+  });
+
+  it("leaves a product with no category when it was only in that one, and one saved the old way too", () => {
+    expect(withoutCategories({ categories: ["all"], category: "all" }, ["all"])).toEqual({ categories: [], category: null });
+    expect(withoutCategories({ category: "all" }, ["all"])).toEqual({ categories: [], category: null });
+  });
+
+  it("does not touch a product that is in none of the removed categories", () => {
+    expect(withoutCategories({ categories: ["bags"], category: "bags" }, ["all"])).toBeNull();
+    expect(withoutCategories({ categories: ["bags"] }, [])).toBeNull();
+    expect(withoutCategories(null, ["all"])).toBeNull();
+  });
+});
+
+describe("the name the shop's own filter uses", () => {
+  const existing = [
+    { id: "all", en: "All", no: "Alle" },
+    { id: "bags", en: "Bags", no: "Vesker" },
+  ];
+
+  it("cannot be given to a new category, in either language", () => {
+    const en = checkCategories([{ id: "", en: "all", no: "Alt mulig" }], {}, []);
+    expect("error" in en && en.error).toMatch(/already starts with "all"/);
+    const no = checkCategories([{ id: "", en: "Everything", no: "Alle" }], {}, []);
+    expect("error" in no && no.error).toMatch(/already starts with "Alle"/);
+  });
+
+  it("cannot be taken by renaming", () => {
+    const r = checkCategories([{ id: "all", en: "All", no: "Alle" }, { id: "bags", en: "All ", no: "Vesker" }], {}, existing);
+    expect("error" in r).toBe(true);
+  });
+
+  it("is left alone on a category that already has it, so the rest of the list can still be saved", () => {
+    const r = checkCategories([{ id: "all", en: "All", no: "Alle" }, { id: "bags", en: "Handbags", no: "Håndvesker" }], { all: 17 }, existing);
+    expect("error" in r).toBe(false);
   });
 });

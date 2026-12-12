@@ -1,5 +1,6 @@
 import "server-only";
 import { ALL_REGION_KEYS, sameCountry } from "./regions";
+import { careRowsOf } from "./care";
 import { countriesOffered } from "./countries";
 import { parseTransform, type MediaTransform } from "./media-transform";
 import { parseVintageCard, type VintageCardSetting } from "./vintage-card-shared";
@@ -37,7 +38,8 @@ const PRODUCT_FIELDS = `
   "descriptionRichEn": descriptionRich[_key == "en"][0].value,
   "colors": colors[]{ hex, priceOre, "id": name[_key == "en"][0].value, "name": ${L("name")}, "image": ${IMG("image")}, photoKeys },
   "images": images[]{ "key": _key, "src": asset->url, "alt": ${L("alt")}, scale, x, y },
-  "specs": specs[]{ "label": ${L("label")}, "value": ${L("value")}, emphasis, expandable, hideOnMobile }
+  "specs": specs[]{ "label": ${L("label")}, "value": ${L("value")}, emphasis, expandable, hideOnMobile },
+  "careRows": careRows[]{ icon, "text": ${L("text")} }
 `;
 
 const PRODUCTS_QUERY = defineQuery(`*[_type == "product" && visible != false && vintage != true && defined(slug.current)] | order(_createdAt asc) { ${PRODUCT_FIELDS} }`);
@@ -53,6 +55,7 @@ type RawProduct = {
   colors?: { hex?: string | null; priceOre?: number | null; id?: string | null; name?: string | null; image?: RawImage | null; photoKeys?: (string | null)[] | null }[] | null;
   images?: RawImage[] | null;
   specs?: { label?: string | null; value?: string | null; emphasis?: boolean | null; expandable?: boolean | null; hideOnMobile?: boolean | null }[] | null;
+  careRows?: unknown;
 };
 
 function toProduct(raw: RawProduct): Product {
@@ -93,6 +96,7 @@ function toProduct(raw: RawProduct): Product {
       }),
     images,
     specs: (raw.specs ?? []).map((s) => ({ label: s.label ?? "", value: s.value ?? undefined, emphasis: !!s.emphasis, expandable: !!s.expandable, hideOnMobile: !!s.hideOnMobile })),
+    care: careRowsOf(raw.careRows),
   };
 }
 

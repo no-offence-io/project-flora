@@ -14,7 +14,9 @@ const NAV_LINKS = [
   { key: "nav.about", href: "/about" },
 ] as const;
 
-const NAV_TEXT = "flex items-center gap-[24px] lg:gap-[42px] font-americana text-big-header-mobile capitalize whitespace-nowrap";
+/* The hero's menu: small beside the wordmark, the way the shop's owner asked for it, and Cart at the same distance as the other links. */
+const NAV_SIZE = "font-americana text-[16px] leading-none capitalize whitespace-nowrap";
+const NAV_TEXT = `flex items-center gap-[24px] lg:gap-[42px] ${NAV_SIZE}`;
 
 function Logo({ src }: { src: string }) {
   return (
@@ -99,7 +101,8 @@ export default async function FrontHeroDesktop({
           /* Figma layout: wordmark left, links and cart right */
           <header className="flex w-full items-start justify-between">
             <Logo src={logo} />
-            <div className="flex items-start gap-[24px] lg:gap-[120px]">
+            {/* The same type on the row itself: Cart sits in a box of its own (for its popup) and would otherwise stand a hair higher than the links. */}
+            <div className={`flex items-center gap-[24px] lg:gap-[42px] ${NAV_SIZE}`}>
               <nav aria-label={t("aria.primary")} className={NAV_TEXT}>
                 {NAV_LINKS.map((link) => (
                   <Link key={t(link.key)} href={link.href}>
@@ -107,7 +110,7 @@ export default async function FrontHeroDesktop({
                   </Link>
                 ))}
               </nav>
-              <CartLink className="font-americana text-big-header-mobile capitalize whitespace-nowrap" />
+              <CartLink className={NAV_SIZE} />
             </div>
           </header>
         )}

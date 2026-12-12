@@ -47,6 +47,7 @@ export const order = defineType({
       initialValue: 'paid',
     }),
     defineField({name: 'trackingNumber', title: 'Tracking number', type: 'string', group: 'fulfilment'}),
+    defineField({name: 'carrier', title: 'Sent with', description: 'Chosen in the dashboard when the order is sent: yuntrack, vio, dhl, fedex, bring, posten or other.', type: 'string', group: 'fulfilment'}),
     defineField({name: 'internalNote', title: 'Internal note', type: 'text', rows: 3, group: 'fulfilment'}),
     defineField({name: 'orderedAt', title: 'Ordered at', type: 'datetime', readOnly: true, group: 'fulfilment'}),
     defineField({name: 'language', title: 'Customer language', type: 'string', readOnly: true, group: 'fulfilment'}),

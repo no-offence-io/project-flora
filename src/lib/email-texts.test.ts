@@ -71,7 +71,7 @@ describe("the emails themselves", () => {
     expect(mail.html).toContain("Questions? Reply to this email.");
     expect(mail.html).toContain("Size: M");
     expect(mail.html).toContain("Flöra · <a href=");
-    const no = shippingEmail({ orderNumber: "FL-1", language: "no", trackingNumber: "123", trackingUrl: "https://sporing.posten.no/sporing/123" });
+    const no = shippingEmail({ orderNumber: "FL-1", language: "no", trackingNumber: "123", carrier: "posten" });
     expect(no.subject).toBe("Ordre FL-1 er på vei – Flöra");
     expect(no.html).toContain("Ordre FL-1 er sendt.");
     expect(no.html).toContain("Spor pakken");

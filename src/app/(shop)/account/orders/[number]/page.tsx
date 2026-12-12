@@ -6,6 +6,7 @@ import { Heading, Status } from "@/components/account-ui";
 import RolloverText from "@/components/rollover-text";
 import { getCustomer } from "@/lib/customer";
 import { orderFor } from "@/lib/customer-orders";
+import { trackingLink } from "@/lib/carriers";
 import { getT } from "@/lib/i18n-server";
 import type { Key } from "@/lib/i18n";
 import { formatNok } from "@/lib/money";
@@ -19,6 +20,8 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
   if (!/^FL-[A-Z0-9]{6,10}$/.test(number)) notFound();
   const o = await orderFor(customer.email, number);
   if (!o) notFound();
+  // The carrier the shop sent it with decides where "Track" leads; without one, the number alone.
+  const track = trackingLink(o.carrier, o.trackingNumber);
   return (
     <div className="flex flex-col gap-[24px] md:max-w-[640px]">
       <Link href="/account/orders" className="font-gotham text-paragraph text-black/50"><RolloverText text={`← ${t("account.orders")}`} /></Link>
@@ -29,8 +32,13 @@ export default async function OrderPage({ params }: { params: Promise<{ number: 
       <p className="m-0 font-gotham text-paragraph text-black/50">{t("account.ordered")} {new Date(o.orderedAt).toLocaleDateString("nb-NO", { dateStyle: "long" })}</p>
       {o.trackingNumber && (
         <p className="m-0 font-gotham text-paragraph text-black">
-          {t("account.tracking")}: <span className="text-black/50">{o.trackingNumber}</span> ·{" "}
-          <a href={`https://sporing.posten.no/sporing/${encodeURIComponent(o.trackingNumber)}`} target="_blank" rel="noreferrer" className="underline">{t("account.track")}</a>
+          {t("account.tracking")}: <span className="text-black/50">{o.trackingNumber}</span>
+          {track && (
+            <>
+              {" · "}
+              <a href={track.url} target="_blank" rel="noreferrer" className="underline">{t("account.track")}</a>
+            </>
+          )}
         </p>
       )}
       <ul className="m-0 flex list-none flex-col gap-[12px] p-0 font-gotham text-paragraph text-black">

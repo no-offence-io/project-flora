@@ -1,5 +1,6 @@
 import "server-only";
 import type { RecordedLine, RecordedOrder } from "./record-order";
+import { DEFAULT_CARRIER, trackingLink } from "./carriers";
 import { formatNok } from "./money";
 import type { Block as NewsletterBlock, L as NewsletterText } from "./newsletter-blocks";
 import { fill, firstName, reader, type EmailTexts, type Lang } from "./email-texts";
@@ -118,7 +119,7 @@ export async function sendMail(mail: Mail): Promise<boolean> {
 /** A finished email: what the dashboard previews is exactly what is sent. */
 export type Made = { subject: string; html: string };
 type ConfirmedOrder = Pick<RecordedOrder, "orderNumber" | "lines" | "language" | "customer" | "totals">;
-type ShippedOrder = { orderNumber: string; language: Lang; trackingNumber: string; trackingUrl?: string; name?: string };
+type ShippedOrder = { orderNumber: string; language: Lang; trackingNumber: string; /** Who carries it (lib/carriers.ts); decides where the button leads. */ carrier?: string; name?: string };
 
 export function orderConfirmationEmail(order: ConfirmedOrder, texts: EmailTexts = {}): Made {
   const t = reader(texts, order.language);
@@ -150,11 +151,13 @@ export function orderConfirmationEmail(order: ConfirmedOrder, texts: EmailTexts 
 export function shippingEmail(order: ShippedOrder, texts: EmailTexts = {}): Made {
   const t = reader(texts, order.language);
   const said = (field: string) => fill(t("shipped", field), { order: order.orderNumber, name: firstName(order.name) });
+  // The carrier chosen on the order: its name under the number, and its tracking page behind the button.
+  const link = trackingLink(order.carrier, order.trackingNumber);
   const html = layout(
     said("heading"),
     paras(said("intro")) +
-      (order.trackingNumber ? `<p style="margin:0 0 6px 0;">${esc(t("shipped", "tracking"))}</p>` + p(`<strong style="color:#000;">${esc(order.trackingNumber)}</strong>`) : "") +
-      (order.trackingUrl ? button(order.trackingUrl, t("shipped", "track")) : "") +
+      (order.trackingNumber ? `<p style="margin:0 0 6px 0;">${esc(t("shipped", "tracking"))}</p>` + p(`<strong style="color:#000;">${esc(order.trackingNumber)}</strong>${link ? `<br><span style="font-size:11px;color:rgba(0,0,0,0.5);">${esc(t("shipped", "sentWith"))} ${esc(link.name)}</span>` : ""}`) : "") +
+      (link ? button(esc(link.url), t("shipped", "track")) : "") +
       rule +
       paras(said("outro")),
     t("all", "footer"),
@@ -236,7 +239,7 @@ export function sampleEmail(kind: string, lang: Lang, texts: EmailTexts = {}, pi
       );
     }
     case "shipped":
-      return shippingEmail({ orderNumber: order, language: lang, name: "Kari Nordmann", trackingNumber: "370722150123456789", trackingUrl: trackingUrlFor("370722150123456789") }, texts);
+      return shippingEmail({ orderNumber: order, language: lang, name: "Kari Nordmann", trackingNumber: "YT2412345678901234", carrier: DEFAULT_CARRIER }, texts);
     case "newsletterWelcome":
       return newsletterWelcomeEmail(lang, texts);
     case "signIn":
@@ -406,9 +409,3 @@ export async function sendNewsletter(to: { email: string; subject: string }, htm
   return sendMail({ to: [to.email], subject: to.subject, html });
 }
 
-/** Posten/Bring tracking for Norwegian parcels; other carriers get no link, just the number. */
-export function trackingUrlFor(trackingNumber: string): string | undefined {
-  const n = trackingNumber.trim();
-  if (!n) return undefined;
-  return `https://sporing.posten.no/sporing/${encodeURIComponent(n)}`;
-}

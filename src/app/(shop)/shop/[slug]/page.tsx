@@ -79,7 +79,7 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
         <section id="details" className="mx-auto flex w-full max-w-[521px] flex-col gap-[42px] px-[24px] text-black md:px-0">
           {product.descriptionRich ? <RichText value={product.descriptionRich} className="font-gotham text-paragraph text-black/70" /> : <p className="m-0 whitespace-pre-line font-gotham text-paragraph text-black/70">{product.description}</p>}
           <ProductOptions product={product} sizing={sizing} specs={product.specs} />
-          <CareInstructions layout="responsive" className="text-black/50 md:text-black" />
+          <CareInstructions layout="responsive" care={product.care} className="text-black/50 md:text-black" />
         </section>
 
         {more.length > 0 && (

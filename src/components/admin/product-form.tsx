@@ -8,6 +8,9 @@ import { NewPhotos, PhotoGrid, ProductPhotos } from "@/components/admin/product-
 import { deleteProduct, makeGif, removeGif, saveProduct } from "@/app/admin/(app)/actions";
 import { ImageField, productFrames } from "@/components/admin/media-field";
 import { Button, Card, Checkbox, Input, Labelled, Muted, QUIET_NORWEGIAN, Select, Subheading } from "@/components/admin/ui";
+import { CareIcon } from "@/components/care-icons";
+import CareList, { type CareLine } from "@/components/admin/care-list";
+import { CARE_LINES, cleanCareIcon, standardCareWords, STANDARD_CARE } from "@/lib/care";
 import RichTextEditor from "@/components/admin/rich-text-editor";
 import { cleanRich, matches, richFromPlain } from "@/lib/rich-text";
 import SizingChoice from "@/components/admin/sizing-choice";
@@ -48,6 +51,8 @@ export type ProductDoc = {
   vintageLayout?: string;
   colors?: { _key: string; name?: LocalizedString; hex?: string; priceOre?: number | null; photoKeys?: string[] | null; image?: { _ref: string; url: string; alt?: LocalizedString | null; scale?: number | null; x?: number | null; y?: number | null } | null }[];
   specs?: { _key: string; label?: LocalizedString; value?: LocalizedString; emphasis?: boolean; expandable?: boolean; hideOnMobile?: boolean }[];
+  /** Its care lines (lib/care.ts): a symbol each, and a text where one was written. Never saved = the standard four. */
+  careRows?: { _key: string; icon?: string | null; text?: LocalizedString }[] | null;
 };
 
 /** The admin's view of a product: images, colours and their photos resolved to URLs for the previews. */
@@ -58,7 +63,8 @@ export const PRODUCT_ADMIN_PROJECTION = `{
   "gif": gif.asset->url,
   "gifSources": array::compact([images[0].asset->url] + colors[].image.asset->url),
   "colors": colors[]{ _key, name, hex, priceOre, photoKeys, "image": select(defined(image.asset) => { "_ref": image.asset._ref, "url": image.asset->url, "alt": image.alt, "scale": image.scale, "x": image.x, "y": image.y }) },
-  "specs": specs[]{ _key, label, value, emphasis, expandable, hideOnMobile }
+  "specs": specs[]{ _key, label, value, emphasis, expandable, hideOnMobile },
+  "careRows": careRows[]{ _key, icon, text }
 }`;
 
 
@@ -86,7 +92,15 @@ export default function ProductForm({ product, categories }: { product: ProductD
   const sizing = p?.sizing === "sizes" ? (p.tailored ? "both" : "sizes") : p?.sizing === "none" ? "none" : "measurements";
   const sized = sizing === "sizes" || sizing === "both";
   const counted = p?.trackStock !== false;
-  const hasNorwegian = Boolean(getText(p?.description, "no")) || (p?.specs ?? []).some((row) => getText(row.label, "no") || getText(row.value, "no"));
+  const hasNorwegian = Boolean(getText(p?.description, "no")) || (p?.specs ?? []).some((row) => getText(row.label, "no") || getText(row.value, "no")) || (p?.careRows ?? []).some((row) => getText(row.text, "no"));
+  // The care lines to start from: the saved ones, or the four the shop began with. A line with no
+  // text of its own shows its symbol's standard words in the box.
+  const careLines: CareLine[] = Array.isArray(p?.careRows)
+    ? p.careRows.map((row) => {
+        const icon = cleanCareIcon(row.icon);
+        return { key: row._key, icon, en: getText(row.text, "en") || standardCareWords(icon, "en"), no: getText(row.text, "no") };
+      })
+    : STANDARD_CARE.map((icon) => ({ key: "", icon, en: standardCareWords(icon, "en"), no: "" }));
 
   return (
     <SafeForm action={saveProduct} also={{ gif: makeGif, removeGif, delete: deleteProduct }} className="group/product flex flex-col gap-[24px]">
@@ -257,6 +271,13 @@ export default function ProductForm({ product, categories }: { product: ProductD
             <div className="h-px w-full bg-black/25" />
             <Muted>The rows under the price on the product page (material, fit, care…).</Muted>
             <SpecList saved={p?.specs ?? []} />
+          </Card>
+
+          <Card>
+            <Subheading>Care</Subheading>
+            <div className="h-px w-full bg-black/25" />
+            <Muted>The small row of care symbols under Add To Cart. Each line is a symbol and its text: pick the symbol, and change the words if you like. With no lines, the row is left out.</Muted>
+            <CareList saved={careLines} choices={CARE_LINES.map((id) => ({ id, en: standardCareWords(id, "en"), no: standardCareWords(id, "no"), icon: <CareIcon name={id} height={16} /> }))} />
           </Card>
 
           <Card>

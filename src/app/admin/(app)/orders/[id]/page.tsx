@@ -4,6 +4,7 @@ import { saveOrder, sendShippingEmail } from "../../actions";
 import { refundVippsOrder, resendConfirmation, saveCustomerDetails } from "../actions";
 import { Button, Card, Heading, Input, Labelled, Muted, Row, Select, StatusPill, Subheading, Tag, Textarea, TextLink } from "@/components/admin/ui";
 import { adminClient, kr } from "@/lib/admin/sanity";
+import { CARRIERS, cleanCarrier, DEFAULT_CARRIER, NO_CARRIER } from "@/lib/carriers";
 import { emailConfigured } from "@/lib/notify";
 import { COUNTS_AS_SALE, ORDER_STATUSES, paidWith, STATUS_LABEL } from "@/lib/order-status";
 import { requireAdmin } from "@/lib/admin/session";
@@ -14,6 +15,8 @@ type Order = {
   orderNumber?: string;
   status?: string;
   trackingNumber?: string;
+  /** Who carries it (lib/carriers.ts); chosen when it is sent. */
+  carrier?: string;
   internalNote?: string;
   orderedAt?: string;
   language?: string;
@@ -57,8 +60,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   await requireAdmin();
   const { id } = await params;
   const { saved, sent, confirmed, refunded, error } = await searchParams;
-  const o = await adminClient().fetch<Order | null>(`*[_type == "order" && _id == $id][0]`, { id });
+  const [o, lastCarrier] = await Promise.all([
+    adminClient().fetch<Order | null>(`*[_type == "order" && _id == $id][0]`, { id }),
+    // What the last parcel went with: the likeliest for this one too.
+    adminClient().fetch<string | null>(`*[_type == "order" && defined(carrier) && carrier != ""] | order(_updatedAt desc)[0].carrier`),
+  ]);
   if (!o) notFound();
+  const carrier = cleanCarrier(o.carrier) || cleanCarrier(lastCarrier) || DEFAULT_CARRIER;
   const mailReady = emailConfigured();
   const email = o.customer?.email?.toLowerCase();
   const history = email
@@ -259,7 +267,17 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <div className="h-px w-full bg-black/25" />
             <SafeForm action={sendShippingEmail} className="flex flex-col gap-[24px]">
               <input type="hidden" name="id" value={o._id} />
-              <Labelled label="Tracking number" hint="Paste the number from Posten/Bring. Pressing Send marks the order as shipped and emails the customer, with a tracking link.">
+              <Labelled label="Sent with" hint="The email's button leads to this carrier's tracking page.">
+                <Select name="carrier" defaultValue={carrier}>
+                  {CARRIERS.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                  <option value={NO_CARRIER}>Another carrier (the number only, no link)</option>
+                </Select>
+              </Labelled>
+              <Labelled label="Tracking number" hint="Paste the number the carrier gave you. Pressing Send marks the order as shipped and emails the customer the number, with a button to track the parcel.">
                 <Input name="trackingNumber" defaultValue={o.trackingNumber ?? ""} />
               </Labelled>
               {mailReady ? (
