@@ -2,6 +2,7 @@ import "server-only";
 import { notice } from "./notices";
 import { settleVippsPayment } from "./vipps-checkout";
 import { continueImport } from "./admin/stripe-import";
+import { fillOrdersFromPayments } from "./order-payer";
 import { vippsEnv } from "./vipps";
 import { getWriteClient } from "@/sanity/lib/write";
 
@@ -18,18 +19,21 @@ import { getWriteClient } from "@/sanity/lib/write";
  * Old counters. The per-visitor counts behind the rate limits (rate-limit.ts) are deleted once
  * nobody has touched them for two days.
  *
+ * Orders without an address. A paid order that has no name, or nowhere to send it, is filled in
+ * from what its payment knows about the payer (order-payer.ts).
+ *
  * Earlier sales. An import from Stripe that has been asked for is carried on, a stretch at a time,
  * until the whole history is in (admin/stripe-import.ts).
  */
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
-export type SweepResult = { vipps: { looked: number; paid: number; closed: number; waiting: number; failed: number }; counters: number; imported: number | null };
+export type SweepResult = { vipps: { looked: number; paid: number; closed: number; waiting: number; failed: number }; counters: number; imported: number | null; payers: { looked: number; filled: number; failed: number } };
 
 export async function sweep(): Promise<SweepResult> {
   const client = getWriteClient();
   const now = Date.now();
-  const result: SweepResult = { vipps: { looked: 0, paid: 0, closed: 0, waiting: 0, failed: 0 }, counters: 0, imported: null };
+  const result: SweepResult = { vipps: { looked: 0, paid: 0, closed: 0, waiting: 0, failed: 0 }, counters: 0, imported: null, payers: { looked: 0, filled: 0, failed: 0 } };
 
   // Two minutes' grace so the customer's own return gets there first; ten days back covers the longest a reservation lasts.
   const open = await client.fetch<string[]>(
@@ -62,6 +66,13 @@ export async function sweep(): Promise<SweepResult> {
   // Pieces of uploads that were abandoned half way (see /admin/upload).
   const pieces = await client.fetch<string[]>(`*[_type == "sanity.fileAsset" && label == "upload-part" && _createdAt < $cutoff][0...200]._id`, { cutoff: new Date(now - DAY).toISOString() });
   for (const id of pieces) await client.delete(id).catch(() => {});
+
+  // Orders that arrived without the customer's details: what the payment knows is put on them.
+  try {
+    result.payers = await fillOrdersFromPayments();
+  } catch (err) {
+    console.error("[sweep] filling orders from their payments stopped", err);
+  }
 
   // Last, and never in the way of the rest: a fault here is reported, not thrown.
   try {

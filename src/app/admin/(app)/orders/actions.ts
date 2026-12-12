@@ -179,3 +179,20 @@ export async function refundVippsOrder(formData: FormData) {
   revalidatePath(`/admin/orders/${id}`);
   back("refunded=1");
 }
+
+
+/** The customer's name, phone and address typed in by hand: for an order that came without them, or an address that changed. */
+export async function saveCustomerDetails(formData: FormData) {
+  await requireAdmin();
+  const parsed = z
+    .object({ id: z.string().startsWith(ORDER_PREFIX), name: z.string().trim().max(200), phone: z.string().trim().max(60), address: z.string().max(1000) })
+    .safeParse({ id: formData.get("id"), name: formData.get("name") ?? "", phone: formData.get("phone") ?? "", address: formData.get("address") ?? "" });
+  if (!parsed.success) throw new Error("Invalid customer details");
+  const { id, name, phone } = parsed.data;
+  // One line per part in the box; the order keeps them as it always has, joined with commas.
+  const address = parsed.data.address.split(/\r?\n/).map((l) => l.trim().replace(/,+$/, "")).filter(Boolean).join(", ").slice(0, 500);
+  await adminClient().patch(id).setIfMissing({ customer: {} }).set({ "customer.name": name, "customer.phone": phone, "customer.address": address }).commit();
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${id}`);
+  redirect(`/admin/orders/${id}?saved=1`);
+}

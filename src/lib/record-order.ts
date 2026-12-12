@@ -117,7 +117,7 @@ export async function recordPaidOrder(payment: PaidPayment): Promise<RecordedOrd
   const customer = {
     name: m.customer_name?.trim() || payer.name || "",
     email: payment.receiptEmail ?? m.customer_email ?? "",
-    address: m.customer_address?.trim() || (payer.address ? `${payer.address} (billing address from the payment; no delivery address was given)` : ""),
+    address: m.customer_address?.trim() || (payer.address ? billingNote(payer.address) : ""),
   };
   const base: Omit<RecordedOrder, "created"> = { orderNumber, docId, lines: recordedLines, language, customer, totals, oversold: [] };
 
@@ -211,17 +211,32 @@ async function settleOversold(lines: ReturnType<typeof linesFromMetadata>, produ
 }
 
 /** "Visa ending in 2560", when the webhook expanded the payment method. Only brand and last four — never more. */
-/** Name, phone and billing address as the payment method or the wallet gave them, if it gave any. */
-function payerOf(intent: Stripe.PaymentIntent): { payer?: PaidPayment["payer"] } {
+/**
+ * Name, phone, email and address as the payment itself holds them, if it holds any: what was given
+ * for delivery, else the billing details on the charge, else those on the payment method.
+ */
+export function payerDetails(intent: Stripe.PaymentIntent): { name?: string; phone?: string; email?: string; address?: string } {
   const pm = intent.payment_method;
-  const billing = pm && typeof pm === "object" ? pm.billing_details : null;
-  const from = intent.shipping?.address ?? billing?.address ?? null;
+  const charge = intent.latest_charge;
+  const billings = [charge && typeof charge === "object" ? charge.billing_details : null, pm && typeof pm === "object" ? pm.billing_details : null];
+  const first = <T,>(pick: (b: Stripe.PaymentMethod.BillingDetails) => T | null | undefined, usable: (v: T) => boolean) => billings.map((b) => (b ? pick(b) : null)).find((v): v is T => v != null && usable(v));
+  const text = (v: string) => v.trim() !== "";
+  const from = intent.shipping?.address ?? first((b) => b.address, (a) => Boolean(a.line1 || a.postal_code || a.city || a.country)) ?? null;
   const address = from ? [from.line1, from.line2, [from.postal_code, from.city].filter(Boolean).join(" "), from.state, from.country].filter(Boolean).join(", ") : "";
-  const name = (intent.shipping?.name ?? billing?.name ?? "").trim();
-  const phone = (intent.shipping?.phone ?? billing?.phone ?? "").trim();
+  const name = (intent.shipping?.name ?? first((b) => b.name, text) ?? "").trim();
+  const phone = (intent.shipping?.phone ?? first((b) => b.phone, text) ?? "").trim();
+  const email = (intent.receipt_email ?? first((b) => b.email, text) ?? "").trim().toLowerCase();
+  return { ...(name ? { name } : {}), ...(phone ? { phone } : {}), ...(email ? { email } : {}), ...(address ? { address } : {}) };
+}
+
+function payerOf(intent: Stripe.PaymentIntent): { payer?: PaidPayment["payer"] } {
+  const { name, phone, address } = payerDetails(intent);
   if (!name && !phone && !address) return {};
   return { payer: { ...(name ? { name } : {}), ...(phone ? { phone } : {}), ...(address ? { address } : {}) } };
 }
+
+/** How an address that is the payer's billing address, not one given for delivery, is written on an order. */
+export const billingNote = (address: string) => `${address} (billing address from the payment; no delivery address was given)`;
 
 function paymentCardOf(intent: Stripe.PaymentIntent): { paymentCard?: { brand: string; last4: string } } {
   const pm = intent.payment_method;

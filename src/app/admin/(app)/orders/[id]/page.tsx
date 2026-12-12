@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { variantLabel } from "@/lib/variant";
 import { saveOrder, sendShippingEmail } from "../../actions";
-import { refundVippsOrder, resendConfirmation } from "../actions";
+import { refundVippsOrder, resendConfirmation, saveCustomerDetails } from "../actions";
 import { Button, Card, Heading, Input, Labelled, Muted, Row, Select, StatusPill, Subheading, Tag, Textarea, TextLink } from "@/components/admin/ui";
 import { adminClient, kr } from "@/lib/admin/sanity";
 import { emailConfigured } from "@/lib/notify";
@@ -28,6 +28,8 @@ type Order = {
   vatIncludedOre?: number;
   totalOre?: number;
   stripePaymentIntentId?: string;
+  /** When the payment was asked what it knows about the payer, for an order that came without the customer's details. */
+  payerCheckedAt?: string;
   vippsReference?: string;
   manual?: string;
   paymentProvider?: string;
@@ -36,6 +38,18 @@ type Order = {
 };
 
 const HINT: Record<string, string> = { paid: "to be made", shipped: "on its way", delivered: "arrived" };
+
+/** The email asking a customer where to send an order that arrived without an address, in the language they shopped in. */
+const ASK = {
+  en: {
+    subject: (n: string) => `Your Flöra order ${n}: where should we send it?`,
+    body: (n: string) => `Hi,\n\nThank you for your order ${n} at Flöra. Your payment came through, but your delivery details did not reach us.\n\nCould you reply with:\n- your full name\n- the delivery address (street, postcode, city, country)\n- a phone number for the courier\n\nThen we will get it on its way.\n\nThank you,\nFlöra`,
+  },
+  no: {
+    subject: (n: string) => `Flöra-bestillingen din ${n}: hvor skal vi sende den?`,
+    body: (n: string) => `Hei,\n\nTakk for bestillingen ${n} hos Flöra. Betalingen gikk gjennom, men leveringsopplysningene dine kom ikke frem til oss.\n\nKan du svare med:\n- fullt navn\n- leveringsadresse (gate, postnummer, sted, land)\n- et telefonnummer til budet\n\nSå sender vi den med en gang.\n\nTakk,\nFlöra`,
+  },
+};
 
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" }) : "");
 
@@ -52,6 +66,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     : [];
   const sales = history.filter((h) => COUNTS_AS_SALE.includes((h.status ?? "paid") as never));
   const revenue = sales.reduce((s, h) => s + (h.totalOre ?? 0), 0);
+  // A paid order nobody can send: no name, or nowhere to send it.
+  const incomplete = !o.manual && (!o.customer?.name?.trim() || !o.customer?.address?.trim());
+  const ask = o.customer?.email ? `mailto:${o.customer.email}?subject=${encodeURIComponent(ASK[o.language === "no" ? "no" : "en"].subject(o.orderNumber ?? ""))}&body=${encodeURIComponent(ASK[o.language === "no" ? "no" : "en"].body(o.orderNumber ?? ""))}` : null;
 
   return (
     <>
@@ -159,6 +176,38 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <li className="whitespace-pre-line text-black/50">{o.customer?.address?.split(", ").join("\n")}</li>
               <li className="pt-[6px]">Paid with: <span className="text-black/50">{paidWith(o)}</span></li>
             </ul>
+            {incomplete && (
+              <div className="flex flex-col gap-[12px] border border-[#b00020] p-[12px] text-[11px] leading-normal text-black" role="alert" data-missing-details>
+                <span>
+                  <strong>This order came in without {!o.customer?.name?.trim() && !o.customer?.address?.trim() ? "the customer\u2019s name and address" : !o.customer?.name?.trim() ? "the customer\u2019s name" : "a delivery address"}.</strong> The payment went through; the details did not come with it.
+                </span>
+                <span className="text-black/50">
+                  {o.payerCheckedAt ? "The payment has been asked: what it knew is on the order, and what is still missing only the customer can say." : o.stripePaymentIntentId ? "The payment is being asked what it knows about the payer; that happens by itself within ten minutes." : "Only the customer can say."}
+                </span>
+                {ask && (
+                  <a href={ask} className="self-start border-[0.5px] border-black px-[10px] py-[6px] text-[11px] text-black transition-colors hover:bg-black hover:text-white">
+                    Write to the customer
+                  </a>
+                )}
+                <span className="text-black/50">“Write to the customer” opens an email asking for name, address and phone, ready to send. Fill in the answer below.</span>
+              </div>
+            )}
+            <details className="text-[11px] leading-normal" open={incomplete} data-customer-details>
+              <summary className="cursor-pointer text-black/50 underline">{incomplete ? "Fill in the customer\u2019s details" : "Change the customer\u2019s name, phone or address"}</summary>
+              <SafeForm action={saveCustomerDetails} className="flex flex-col gap-[12px] pt-[12px]">
+                <input type="hidden" name="id" value={o._id} />
+                <Labelled label="Name">
+                  <Input name="name" defaultValue={o.customer?.name ?? ""} autoComplete="off" />
+                </Labelled>
+                <Labelled label="Phone">
+                  <Input name="phone" defaultValue={o.customer?.phone ?? ""} autoComplete="off" />
+                </Labelled>
+                <Labelled label="Delivery address" hint="One line for each part: street, postcode and city, country.">
+                  <Textarea name="address" rows={4} defaultValue={(o.customer?.address ?? "").split(", ").join("\n")} />
+                </Labelled>
+                <Button>Save the details</Button>
+              </SafeForm>
+            </details>
             <ul className="m-0 flex list-none flex-col gap-[5px] p-0 text-[11px] leading-normal text-black/50">
               <li className="flex flex-wrap items-center gap-[8px]">
                 <span>Confirmation email: {o.confirmationSentAt ? `sent ${when(o.confirmationSentAt)}` : "not sent"}</span>
