@@ -162,6 +162,9 @@ function readCustomer(form: HTMLFormElement): Customer {
   };
 }
 
+/** The same details, field for field: an unchanged form asks the server for nothing. */
+const sameCustomer = (a: Customer | null, b: Customer | null) => a === b || (a !== null && b !== null && JSON.stringify(a) === JSON.stringify(b));
+
 /**
  * The checkout's interactive half. It asks the server to quote the cart (and create or update the
  * PaymentIntent), shows the server's totals, and mounts Stripe's buttons and card fields against
@@ -214,7 +217,7 @@ export default function CheckoutClient({ formId, countries, account, vipps }: { 
     [items, discountCode, t],
   );
 
-  const requestIntent = useCallback(
+  const sendIntent = useCallback(
     async (withCustomer?: Customer | null): Promise<IntentResult> => {
       const res = await fetch("/api/checkout/intent", {
         method: "POST",
@@ -271,39 +274,86 @@ export default function CheckoutClient({ formId, countries, account, vipps }: { 
     [items, t, country, region, discountCode],
   );
 
+  // One request at a time, in the order they were asked for. Two under way at once could land in
+  // the other order, and the older one would then put its (older, perhaps empty) details back on
+  // the payment after the newer one had set them.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const requestIntent = useCallback(
+    (withCustomer?: Customer | null): Promise<IntentResult> => {
+      const run = queue.current.then(() => sendIntent(withCustomer));
+      queue.current = run.catch(() => undefined);
+      return run;
+    },
+    [sendIntent],
+  );
+
+  // The moment of paying. The order is addressed from what the payment carries, so the details as
+  // they stand in the form right now are put on it, and waited for, before any money moves. The
+  // form is read here and not trusted to have been heard earlier: a phone's autofill or an in-app
+  // browser can fill every box without one typing event, and such a payment then went through with
+  // no name or address on it. Answers with what to tell the customer, or the total now quoted.
+  const settleDetails = useCallback(
+    async (form: HTMLFormElement): Promise<{ problem: string } | { totalOre: number }> => {
+      const details = readCustomer(form);
+      setCustomer((before) => (sameCustomer(before, details) ? before : details));
+      try {
+        const result = await requestIntent(details);
+        return result.ok ? { totalOre: result.quote.totals.totalOre } : { problem: result.message };
+      } catch {
+        return { problem: t("pay.couldNotStart") };
+      }
+    },
+    [requestIntent, t],
+  );
+
   // Keep the billing details on the PaymentIntent up to date as the form is filled in, rather than
   // sending them when the customer confirms. A wallet sheet only opens while the tap that triggered
   // it is still the active user gesture, so there must be nothing left to send at that moment.
   // Leaving a field syncs immediately; typing is debounced.
   const hasItems = items.length > 0;
   useEffect(() => {
-    const form = document.getElementById(formId);
-    if (!hasItems || !(form instanceof HTMLFormElement)) return;
+    if (!hasItems) return;
 
     let timer = 0;
+    // The form is looked up each time, and listened for on the page rather than on the form
+    // itself, so a form that was redrawn is still heard.
     const snapshot = () => {
-      setCustomer(form.checkValidity() ? readCustomer(form) : null);
+      const form = document.getElementById(formId);
+      if (!(form instanceof HTMLFormElement)) return;
+      const next = form.checkValidity() ? readCustomer(form) : null;
+      setCustomer((before) => (sameCustomer(before, next) ? before : next));
       const data = new FormData(form);
       setCountry(String(data.get("country") ?? "") || null);
       setRegion(String(data.get("region") ?? "") || null);
     };
-    const onInput = () => {
+    const inForm = (e: Event) => e.target instanceof Element && e.target.closest(`#${CSS.escape(formId)}`) !== null;
+    const onInput = (e: Event) => {
+      if (!inForm(e)) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(snapshot, 300);
     };
-    const onCommit = () => {
+    const onCommit = (e: Event) => {
+      if (!inForm(e)) return;
       window.clearTimeout(timer);
       snapshot();
     };
+    // Boxes filled without a typing event (autofill) are picked up at the next touch anywhere on
+    // the page, so the shipping line and the total are right before the pay button is reached.
+    const onTouch = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(snapshot, 150);
+    };
 
-    form.addEventListener("input", onInput);
-    form.addEventListener("change", onCommit);
-    form.addEventListener("focusout", onCommit);
+    document.addEventListener("input", onInput);
+    document.addEventListener("change", onCommit);
+    document.addEventListener("focusout", onCommit);
+    document.addEventListener("pointerdown", onTouch, { passive: true });
     return () => {
       window.clearTimeout(timer);
-      form.removeEventListener("input", onInput);
-      form.removeEventListener("change", onCommit);
-      form.removeEventListener("focusout", onCommit);
+      document.removeEventListener("input", onInput);
+      document.removeEventListener("change", onCommit);
+      document.removeEventListener("focusout", onCommit);
+      document.removeEventListener("pointerdown", onTouch);
     };
   }, [formId, hasItems]);
 
@@ -431,6 +481,7 @@ export default function CheckoutClient({ formId, countries, account, vipps }: { 
               expressCardGroup={expressCardGroup}
               klarnaGroup={klarnaGroup}
               onVipps={vipps ? startVipps : null}
+              settleDetails={settleDetails}
             />
           </Elements>
         ) : (
@@ -458,6 +509,8 @@ const COLUMN = "min-w-0 basis-[calc(50%-6px)] md:flex-1 md:basis-0";
  */
 const returnUrl = () => `${window.location.origin}/order-complete`;
 
+type SettleDetails = (form: HTMLFormElement) => Promise<{ problem: string } | { totalOre: number }>;
+
 type Availability = {
   apple: boolean | null;
   google: boolean | null;
@@ -474,6 +527,7 @@ function PaymentSection({
   expressCardGroup,
   klarnaGroup,
   onVipps,
+  settleDetails,
 }: {
   formId: string;
   clientSecret: string;
@@ -485,6 +539,8 @@ function PaymentSection({
   klarnaGroup: StripeElementsOptions;
   /** Starts a Vipps payment and resolves with the address to open; null when Vipps isn't available here. */
   onVipps: ((form: HTMLFormElement) => Promise<string>) | null;
+  /** Puts the form's details on the payment and waits for it; see CheckoutClient. */
+  settleDetails: SettleDetails;
 }) {
   const stripe = useStripe();
   const t = useT();
@@ -514,13 +570,24 @@ function PaymentSection({
   }, [formId]);
 
   const payWithCard = async () => {
-    if (!stripe || !elements || confirming || !validForm()) return;
+    const form = validForm();
+    if (!stripe || !elements || confirming || !form) return;
     onConfirmingChange(true);
     setMessage(null);
     try {
       const { error: submitError } = await elements.submit();
       if (submitError) {
         setMessage(submitError.message ?? t("pay.checkCard"));
+        return;
+      }
+      // Name and address go on the payment first, and only then is it confirmed.
+      const settled = await settleDetails(form);
+      if ("problem" in settled) {
+        setMessage(settled.problem);
+        return;
+      }
+      if (settled.totalOre !== totalOre) {
+        setMessage(t("pay.totalChanged"));
         return;
       }
       const { error } = await stripe.confirmPayment({
@@ -572,6 +639,7 @@ function PaymentSection({
     onConfirmingChange,
     onMessage: setMessage,
     validForm,
+    settleDetails,
     stripePromise,
   };
 
@@ -687,6 +755,7 @@ type ExpressColumnProps = {
   onMessage: (message: string | null) => void;
   onAvailability: (available: boolean) => void;
   validForm: () => HTMLFormElement | null;
+  settleDetails: SettleDetails;
   stripePromise: StripePromise;
 };
 
@@ -711,6 +780,7 @@ function ExpressButton({
   onMessage,
   onAvailability,
   validForm,
+  settleDetails,
 }: Omit<ExpressColumnProps, "stripePromise" | "group">) {
   const stripe = useStripe();
   const t = useT();
@@ -744,6 +814,14 @@ function ExpressButton({
       if (submitError) {
         event.paymentFailed({ reason: "fail" });
         onMessage(submitError.message ?? t("pay.failed"));
+        return;
+      }
+      // Name and address go on the payment first, and only then is it confirmed.
+      const form = validForm();
+      const settled = form ? await settleDetails(form) : { problem: t("pay.couldNotStart") };
+      if ("problem" in settled || settled.totalOre !== totalOre) {
+        event.paymentFailed({ reason: "fail" });
+        onMessage("problem" in settled ? settled.problem : t("pay.totalChanged"));
         return;
       }
       const { error } = await stripe.confirmPayment({

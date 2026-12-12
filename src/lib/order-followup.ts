@@ -19,6 +19,12 @@ export async function afterOrderCreated(order: RecordedOrder, m: Record<string, 
     await notice({ kind: "error", source: "orders", title: `${orderNumber} was paid for after ${what} had sold out`, detail: `Two customers paid at the same moment. Contact ${order.customer.name} (${order.customer.email}) and refund if it can't be made.`, href: `/admin/orders/${order.docId}`, dedupeKey: `oversold:${orderNumber}` });
   }
 
+  // An order nobody can send: said at once, loudly, with who to ask.
+  if (!m.customer_address?.trim() || !m.customer_name?.trim()) {
+    await client.patch(order.docId).set({ internalNote: `NO DELIVERY DETAILS: the payment arrived without the name and address from the checkout. Write to ${order.customer.email || "the customer"} and ask where to send it.` }).commit().catch(() => undefined);
+    await notice({ kind: "error", source: "orders", title: `${orderNumber} came in without a name or delivery address`, detail: `The payment went through, but the customer's details did not come with it. Write to ${order.customer.email || "the customer (see the payment in Stripe)"} and ask where to send it.`, href: `/admin/orders/${order.docId}`, dedupeKey: `nodetails:${orderNumber}` });
+  }
+
   try {
     const sent = await sendOrderConfirmation(order);
     if (sent) await client.patch(order.docId).set({ confirmationSentAt: new Date().toISOString() }).commit();

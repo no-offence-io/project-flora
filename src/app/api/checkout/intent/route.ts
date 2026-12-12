@@ -124,7 +124,11 @@ export async function POST(req: Request) {
     if (existing) {
       // Stripe merges metadata, so anything the cart no longer has (a discount taken off, the
       // measurements of a line that is gone) is blanked here, or it would ride into the order.
-      const gone = Object.fromEntries(Object.keys(existing.metadata).filter((k) => !(k in metadata)).map((k) => [k, ""]));
+      // The customer's own details are the exception: a re-price that arrives without them (the
+      // form was mid-edit, or the browser never told the page what autofill put in the boxes)
+      // leaves the last ones known in place. The checkout sends them again at the moment of paying.
+      const kept = (k: string) => !customer && (k.startsWith("customer_") || k === "register" || k === "visit");
+      const gone = Object.fromEntries(Object.keys(existing.metadata).filter((k) => !(k in metadata) && !kept(k)).map((k) => [k, ""]));
       intent = await stripe.paymentIntents.update(existing.id, {
         amount: totals.totalOre,
         metadata: { ...gone, ...metadata },

@@ -34,6 +34,8 @@ export type PaidPayment = {
   metadata: Record<string, string>;
   receiptEmail?: string;
   card?: { brand: string; last4: string };
+  /** What the payment itself knows about the payer (a wallet's or the card's billing details), for an order that arrived without the checkout's own. */
+  payer?: { name?: string; phone?: string; address?: string };
 };
 
 /** The Stripe shape of it. The amount Stripe actually captured is the truth. */
@@ -49,6 +51,7 @@ export function paymentFromIntent(intent: Stripe.PaymentIntent): PaidPayment {
     metadata: intent.metadata,
     ...(intent.receipt_email ? { receiptEmail: intent.receipt_email } : {}),
     ...paymentCardOf(intent),
+    ...payerOf(intent),
   };
 }
 
@@ -108,7 +111,14 @@ export async function recordPaidOrder(payment: PaidPayment): Promise<RecordedOrd
     vatIncludedOre: Math.round((totalOre * 0.25) / 1.25),
     totalOre,
   };
-  const customer = { name: m.customer_name ?? "", email: payment.receiptEmail ?? m.customer_email ?? "", address: m.customer_address ?? "" };
+  // The checkout's own details. Should a payment ever arrive without them, what the payment knows
+  // about the payer stands in, marked as such: a billing address is not always where to send.
+  const payer = payment.payer ?? {};
+  const customer = {
+    name: m.customer_name?.trim() || payer.name || "",
+    email: payment.receiptEmail ?? m.customer_email ?? "",
+    address: m.customer_address?.trim() || (payer.address ? `${payer.address} (billing address from the payment; no delivery address was given)` : ""),
+  };
   const base: Omit<RecordedOrder, "created"> = { orderNumber, docId, lines: recordedLines, language, customer, totals, oversold: [] };
 
   if (await client.getDocument(docId)) return { ...base, created: false };
@@ -126,7 +136,7 @@ export async function recordPaidOrder(payment: PaidPayment): Promise<RecordedOrd
     customer: {
       name: customer.name,
       email: customer.email,
-      phone: m.customer_phone ?? "",
+      phone: m.customer_phone ?? payer.phone ?? "",
       address: customer.address,
       note: m.customer_note ?? "",
     },
@@ -201,6 +211,18 @@ async function settleOversold(lines: ReturnType<typeof linesFromMetadata>, produ
 }
 
 /** "Visa ending in 2560", when the webhook expanded the payment method. Only brand and last four — never more. */
+/** Name, phone and billing address as the payment method or the wallet gave them, if it gave any. */
+function payerOf(intent: Stripe.PaymentIntent): { payer?: PaidPayment["payer"] } {
+  const pm = intent.payment_method;
+  const billing = pm && typeof pm === "object" ? pm.billing_details : null;
+  const from = intent.shipping?.address ?? billing?.address ?? null;
+  const address = from ? [from.line1, from.line2, [from.postal_code, from.city].filter(Boolean).join(" "), from.state, from.country].filter(Boolean).join(", ") : "";
+  const name = (intent.shipping?.name ?? billing?.name ?? "").trim();
+  const phone = (intent.shipping?.phone ?? billing?.phone ?? "").trim();
+  if (!name && !phone && !address) return {};
+  return { payer: { ...(name ? { name } : {}), ...(phone ? { phone } : {}), ...(address ? { address } : {}) } };
+}
+
 function paymentCardOf(intent: Stripe.PaymentIntent): { paymentCard?: { brand: string; last4: string } } {
   const pm = intent.payment_method;
   if (pm && typeof pm === "object" && pm.card) return { paymentCard: { brand: pm.card.brand, last4: pm.card.last4 } };
