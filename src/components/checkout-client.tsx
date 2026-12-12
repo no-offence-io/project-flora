@@ -246,7 +246,6 @@ export default function CheckoutClient({ formId, countries, account, vipps }: { 
       };
       if (
         !res.ok ||
-        !body.clientSecret ||
         !body.paymentIntentId ||
         !body.totals
       ) {
@@ -291,14 +290,17 @@ export default function CheckoutClient({ formId, countries, account, vipps }: { 
   // they stand in the form right now are put on it, and waited for, before any money moves. The
   // form is read here and not trusted to have been heard earlier: a phone's autofill or an in-app
   // browser can fill every box without one typing event, and such a payment then went through with
-  // no name or address on it. Answers with what to tell the customer, or the total now quoted.
+  // no name or address on it. The server gives the key to pay with only in answer to a request
+  // that carried the details, so that key is taken from here and from nowhere else. Answers with
+  // what to tell the customer, or the total now quoted and the key.
   const settleDetails = useCallback(
-    async (form: HTMLFormElement): Promise<{ problem: string } | { totalOre: number }> => {
+    async (form: HTMLFormElement): Promise<{ problem: string } | { totalOre: number; clientSecret: string }> => {
       const details = readCustomer(form);
       setCustomer((before) => (sameCustomer(before, details) ? before : details));
       try {
         const result = await requestIntent(details);
-        return result.ok ? { totalOre: result.quote.totals.totalOre } : { problem: result.message };
+        if (!result.ok) return { problem: result.message };
+        return result.quote.clientSecret ? { totalOre: result.quote.totals.totalOre, clientSecret: result.quote.clientSecret } : { problem: t("pay.couldNotStart") };
       } catch {
         return { problem: t("pay.couldNotStart") };
       }
@@ -473,7 +475,6 @@ export default function CheckoutClient({ formId, countries, account, vipps }: { 
           <Elements stripe={stripePromise} options={cardGroup}>
             <PaymentSection
               formId={formId}
-              clientSecret={quote.clientSecret}
               totalOre={quote.totals.totalOre}
               confirming={confirming}
               onConfirmingChange={setConfirming}
@@ -509,7 +510,7 @@ const COLUMN = "min-w-0 basis-[calc(50%-6px)] md:flex-1 md:basis-0";
  */
 const returnUrl = () => `${window.location.origin}/order-complete`;
 
-type SettleDetails = (form: HTMLFormElement) => Promise<{ problem: string } | { totalOre: number }>;
+type SettleDetails = (form: HTMLFormElement) => Promise<{ problem: string } | { totalOre: number; clientSecret: string }>;
 
 type Availability = {
   apple: boolean | null;
@@ -519,7 +520,6 @@ type Availability = {
 
 function PaymentSection({
   formId,
-  clientSecret,
   totalOre,
   confirming,
   onConfirmingChange,
@@ -530,7 +530,6 @@ function PaymentSection({
   settleDetails,
 }: {
   formId: string;
-  clientSecret: string;
   totalOre: number;
   confirming: boolean;
   onConfirmingChange: (value: boolean) => void;
@@ -592,7 +591,7 @@ function PaymentSection({
       }
       const { error } = await stripe.confirmPayment({
         elements,
-        clientSecret,
+        clientSecret: settled.clientSecret,
         confirmParams: { return_url: returnUrl() },
       });
       // Only reached on failure — success redirects to return_url. Declines arrive here as card_error.
@@ -633,7 +632,6 @@ function PaymentSection({
       prev[key] === value ? prev : { ...prev, [key]: value },
     );
   const shared = {
-    clientSecret,
     totalOre,
     confirming,
     onConfirmingChange,
@@ -748,7 +746,6 @@ type ExpressColumnProps = {
   name: string;
   group: StripeElementsOptions;
   button: StripeExpressCheckoutElementOptions;
-  clientSecret: string;
   totalOre: number;
   confirming: boolean;
   onConfirmingChange: (value: boolean) => void;
@@ -773,7 +770,6 @@ function ExpressColumn({ stripePromise, group, ...rest }: ExpressColumnProps) {
 function ExpressButton({
   name,
   button,
-  clientSecret,
   totalOre,
   confirming,
   onConfirmingChange,
@@ -826,7 +822,7 @@ function ExpressButton({
       }
       const { error } = await stripe.confirmPayment({
         elements,
-        clientSecret,
+        clientSecret: settled.clientSecret,
         confirmParams: { return_url: returnUrl() },
       });
       if (error) {

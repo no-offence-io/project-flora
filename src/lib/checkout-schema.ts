@@ -62,7 +62,12 @@ export type Customer = z.infer<typeof customerSchema>;
 export type QuotedLine = { id: string; name: string; quantity: number; unitPriceOre: number; size?: string; colour?: string; measurements?: { label: string; value: string }[]; /** Made to measure instead of a standard size: made to order, no stock taken. */ tailored?: boolean };
 
 export type IntentResponse = {
-  clientSecret: string;
+  /**
+   * The key Stripe needs to take the payment. Only given once the customer's name and address are
+   * on the payment (a request that carried them, and passed the checks above): without it nothing
+   * can be paid, so an order can never arrive without knowing who it is for and where it goes.
+   */
+  clientSecret?: string;
   paymentIntentId: string;
   totals: Totals;
   lines: QuotedLine[];

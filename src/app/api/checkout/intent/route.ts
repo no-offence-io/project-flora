@@ -166,7 +166,8 @@ export async function POST(req: Request) {
     }
 
     const response: IntentResponse = {
-      clientSecret: intent.client_secret,
+      // The key to pay with, only for a request that put the customer's details on the payment.
+      ...(customer ? { clientSecret: intent.client_secret } : {}),
       paymentIntentId: intent.id,
       totals,
       lines,
