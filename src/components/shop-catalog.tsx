@@ -67,7 +67,7 @@ export default function ShopCatalog({ products, title = "All items", categories 
             <ProductCard
               key={product.slug}
               product={toSlideshowProduct(product)}
-              wellClassName="h-[238px] md:h-[258px]"
+              wellClassName="h-[var(--card-h,238px)] md:h-[var(--card-h,258px)]"
               imageSizes="(min-width: 768px) 30vw, 50vw"
             />
           ))}

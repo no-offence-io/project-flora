@@ -57,12 +57,21 @@ const COLUMN_WIDTH_CLASS: Record<3 | 4, string> = {
  *
  * With `showAllCount` the row ends in one more slide, shaped like a card, that leads to
  * `seeAllHref`: for a row that shows only the first few of many (the front page).
+ *
+ * With `rows` above one the same cards stand in full rows from `md` up, four across, instead of
+ * sliding; below `md` they stay in the sliding row. "See all" in the heading leads to the rest, so
+ * the closing slide is only there on a phone.
+ *
+ * The shop's photos fill their boxes unless Settings & brand says otherwise (--card-h and
+ * --card-aspect, see `ProductCard`): the row is then as tall as its cards, each box in the shape
+ * of an upright photo. With the frame brought back the row is 517px tall, as first designed.
  */
 export default function ProductsSlideshow({
   title = "You may also like",
   products,
   seeAllHref = "/shop",
   columns = 3,
+  rows = 1,
   showAllCount,
   className = "",
 }: {
@@ -70,12 +79,17 @@ export default function ProductsSlideshow({
   products: SlideshowProduct[];
   seeAllHref?: string;
   columns?: 3 | 4;
+  /** Full rows from `md` up instead of one sliding row; 1 (the default) slides. */
+  rows?: number;
   /** How many there are in all, when `products` is only the first few: adds the closing "Show all" slide. */
   showAllCount?: number;
   className?: string;
 }) {
   const t = useT();
   const { ref: scrollerRef, canPrev, canNext, scrollByItem } = useScroller(10);
+  const inRows = rows > 1;
+  // In rows a card has no scroller to take its height from, so it carries the row's height itself.
+  const cardSize = inRows ? "md:h-[var(--card-h,517px)]" : COLUMN_WIDTH_CLASS[columns];
 
   return (
     <section className={`flex w-full flex-col gap-[12px] px-[24px] font-gotham text-paragraph text-black md:px-[42px] ${className}`}>
@@ -94,25 +108,26 @@ export default function ProductsSlideshow({
 
       <div
         ref={scrollerRef}
-        className="flex h-[517px] snap-x snap-mandatory items-end gap-[10px] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        data-product-rows={inRows ? rows : undefined}
+        className={`flex h-[var(--card-h,517px)] snap-x snap-mandatory items-end gap-[10px] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${inRows ? "md:grid md:h-auto md:grid-cols-4 md:gap-y-[42px] md:overflow-x-visible" : ""}`}
       >
         {products.map((product) => (
           <ProductCard
             key={product.id}
             product={product}
             allowImageScroll={false}
-            className={`h-full w-full shrink-0 snap-start ${COLUMN_WIDTH_CLASS[columns]}`}
+            className={`h-full w-full shrink-0 snap-start ${cardSize}`}
             wellClassName="min-h-0 flex-1"
             imageSizes="(min-width: 768px) 33vw, 100vw"
           />
         ))}
         {showAllCount !== undefined && (
-          <Link href={seeAllHref} data-show-all className={`group relative flex h-full w-full shrink-0 snap-start flex-col gap-[12px] ${COLUMN_WIDTH_CLASS[columns]}`}>
+          <Link href={seeAllHref} data-show-all className={`group relative flex h-full w-full shrink-0 snap-start flex-col gap-[12px] ${inRows ? "md:hidden" : COLUMN_WIDTH_CLASS[columns]}`}>
             {/* A white box the size of a product's photo, with a hairline round it so it still reads as a slide, and
                 the same two lines under it, so the row stays level.
                 `relative` on the link: the rollover's letters are positioned, and without a positioned box inside the
                 scroller they would stretch the whole page sideways on a phone. */}
-            <span className="flex min-h-0 w-full flex-1 items-center justify-center gap-[10px] border-[0.5px] border-black/20 bg-white px-[24px] py-[42px] text-black">
+            <span className="flex min-h-0 w-full flex-1 items-center justify-center gap-[10px] border-[0.5px] border-black/20 bg-white px-[24px] py-[42px] text-black [aspect-ratio:var(--card-aspect,auto)]">
               <RolloverText text={t("slideshow.showAll")} />
               <ArrowRight />
             </span>

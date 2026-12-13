@@ -13,6 +13,7 @@ import { adminClient, kronerToOre } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
 import { type ImageValue, readFit, readImageField, readVideoField, uploadImage, uploadVideo } from "@/lib/admin/media";
 import { careTextToKeep, cleanCareIcon, MAX_CARE_ROWS } from "@/lib/care";
+import { frontRows } from "@/lib/front-products";
 import { cleanCarrier, DEFAULT_CARRIER } from "@/lib/carriers";
 import { chosenCategories, cleanTags, parseCategories } from "@/lib/categories";
 import { FONT_CHOICES } from "@/lib/brand-shared";
@@ -499,6 +500,8 @@ export async function saveSettings(formData: FormData) {
     photoBackground: hex("photoBackground"),
     vintageBackground: hex("vintageBackground"),
     vintagePhotoBackground: hex("vintagePhotoBackground"),
+    // Nothing stored is the standard: product photos edge to edge in their cards. "framed" puts the space back round them.
+    photoFit: formData.get("photoFit") === "framed" ? "framed" : null,
   };
   await adminClient()
     .createIfNotExists({ _id: "siteSettings", _type: "siteSettings" })
@@ -570,6 +573,8 @@ export async function saveFrontPage(formData: FormData) {
       "hero.logoPosition": formData.get("logoPosition") === "center" ? "center" : "left",
       "hero.intro": readLocalizedString(formData, "heroIntro", "text").map((v) => ({ ...v, value: (v.value ?? "").replace(/\r\n?/g, "\n") })),
       productsTitle: readLocalizedString(formData, "productsTitle"),
+      // 1 is the standard sliding row; anything the form did not send is the standard too.
+      productRows: frontRows(formData.get("productRows")),
       "values.title": readLocalizedString(formData, "valuesTitle"),
       "values.intro": readLocalizedString(formData, "valuesIntro", "text"),
       "values.items": items,

@@ -46,6 +46,7 @@ export const homePage = defineType({
       ],
     }),
     defineField({name: 'productsTitle', title: 'Products section title', type: 'internationalizedArrayString'}),
+    defineField({name: 'productRows', title: 'Rows of products', description: '1 or empty = one sliding row of six (the standard). 2, 3 or 4 = that many full rows of four on a computer and a tablet.', type: 'number', validation: (rule) => rule.integer().min(1).max(4)}),
     defineField({
       name: 'values',
       title: 'Values section',

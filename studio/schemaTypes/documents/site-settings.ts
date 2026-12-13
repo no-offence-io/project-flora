@@ -249,6 +249,7 @@ export const siteSettings = defineType({
         defineField({name: 'backgroundColor', title: 'Background colour', description: 'Hex, e.g. #ffffff', type: 'string'}),
         defineField({name: 'textColor', title: 'Text colour', description: 'Hex, e.g. #000000', type: 'string'}),
         defineField({name: 'photoBackground', title: 'Behind product photos', description: 'Hex. The colour behind the photos in product cards, slideshows and the product gallery. Empty = light grey (#f7f7f7).', type: 'string'}),
+        defineField({name: 'photoFit', title: 'Product photos in cards', description: 'Empty = the standard: the photo covers its box edge to edge, with no frame of colour round it. Framed = space around the photo, as first designed.', type: 'string', options: {list: [{title: 'With space around the photo, in a frame of colour', value: 'framed'}]}}),
         defineField({name: 'vintageBackground', title: 'Vintage section background', description: 'Hex. The paper colour of the vintage section and the Vintage page. Empty = #f4f1ea.', type: 'string'}),
         defineField({name: 'vintagePhotoBackground', title: 'Behind vintage photos', description: 'Hex. The colour behind each vintage piece\'s photo. Empty = near-black (#1a1a1a).', type: 'string'}),
         defineField({

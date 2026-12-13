@@ -7,7 +7,7 @@ import { parseTransition, type TransitionSetting } from "./page-transition-share
 import { CONTENT_TAG } from "./catalog";
 import { sanityFetch } from "@/sanity/lib/live";
 
-const BRAND_QUERY = defineQuery(`*[_id == "siteSettings"][0].brand{ "logo": logo.asset->url, headingFont, bodyFont, headingSizeDesktop, headingSizeMobile, bannerSize, paragraphSize, backgroundColor, textColor, photoBackground, vintageBackground, vintagePhotoBackground, favicon, "tabIcon": tabIcon.asset->url, "homeIcon": homeIcon.asset->url, "androidIcon": androidIcon.asset->url }`);
+const BRAND_QUERY = defineQuery(`*[_id == "siteSettings"][0].brand{ "logo": logo.asset->url, headingFont, bodyFont, headingSizeDesktop, headingSizeMobile, bannerSize, paragraphSize, backgroundColor, textColor, photoBackground, photoFit, vintageBackground, vintagePhotoBackground, favicon, "tabIcon": tabIcon.asset->url, "homeIcon": homeIcon.asset->url, "androidIcon": androidIcon.asset->url }`);
 
 export const DEFAULT_LOGO = "/footer/flora-logo.svg";
 
@@ -27,6 +27,7 @@ export async function getBrand(): Promise<Brand> {
     backgroundColor: str("backgroundColor"),
     textColor: str("textColor"),
     photoBackground: str("photoBackground"),
+    ...(d.photoFit === "framed" ? { photoFit: "framed" as const } : {}),
     vintageBackground: str("vintageBackground"),
     vintagePhotoBackground: str("vintagePhotoBackground"),
     favicon: parseFaviconStyle(d.favicon),
@@ -63,7 +64,8 @@ export async function getLogoSrc(): Promise<string> {
 
 /**
  * Brand → CSS variables on <html>. Only what is set is overridden; the built-in design is in the
- * stylesheet and next/font, so an empty brand changes nothing. Google fonts come as one stylesheet link.
+ * stylesheet and next/font, so an empty brand changes nothing but how product photos sit in their
+ * cards (see photoFit below). Google fonts come as one stylesheet link.
  */
 export function brandStyle(b: Brand): { style: Record<string, string>; fontHref?: string } {
   const style: Record<string, string> = {};
@@ -84,6 +86,10 @@ export function brandStyle(b: Brand): { style: Record<string, string>; fontHref?
   if (b.backgroundColor) style["--background"] = b.backgroundColor;
   if (b.textColor) style["--foreground"] = b.textColor;
   if (b.photoBackground) style["--photo-bg"] = b.photoBackground;
+  // Product cards read these (components/product-card): no space round the photo, the photo covers its box,
+  // and the box is the shape of an upright photo instead of the height its row would give it. That is the
+  // standard; only "framed" leaves them unset, and the cards then fall back to the first design's numbers.
+  if (b.photoFit !== "framed") Object.assign(style, { "--card-pad-x": "0px", "--card-pad-y": "0px", "--card-fit": "cover", "--card-aspect": "4 / 5", "--card-h": "auto" });
   if (b.vintageBackground) style["--vintage-bg"] = b.vintageBackground;
   if (b.vintagePhotoBackground) style["--vintage-photo-bg"] = b.vintagePhotoBackground;
   return { style, ...(families.length ? { fontHref: `https://fonts.googleapis.com/css2?${families.map((f) => `family=${f}`).join("&")}&display=swap` } : {}) };

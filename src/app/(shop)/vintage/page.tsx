@@ -45,7 +45,7 @@ export default async function VintagePage() {
           <div className="grid grid-cols-1 gap-[42px] md:grid-cols-2 md:gap-[60px]">
             {products.map((product) => (
               <div key={product.slug} className="flex flex-col gap-[12px]">
-                <ProductCard product={toSlideshowProduct(product)} wellClassName="h-[420px] md:h-[640px]" wellBackground="bg-[var(--vintage-photo-bg,#1a1a1a)]" imageSizes="(min-width: 768px) 50vw, 100vw" />
+                <ProductCard framed product={toSlideshowProduct(product)} wellClassName="h-[420px] md:h-[640px]" wellBackground="bg-[var(--vintage-photo-bg,#1a1a1a)]" imageSizes="(min-width: 768px) 50vw, 100vw" />
                 <p className="m-0 font-gotham text-[11px] leading-normal tracking-[0.2em] uppercase text-black/50">{t("vintage.oneOfAKind")}</p>
               </div>
             ))}

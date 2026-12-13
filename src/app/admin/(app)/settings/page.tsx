@@ -22,7 +22,7 @@ type Settings = {
   sizeGuide?: LocalizedString;
   shippingZones?: { _key: string; name?: string; countries?: string[]; shippingOre?: number; freeShippingFromOre?: number | null }[];
   shipsTo?: string[];
-  brand?: { logo?: Pic; headingFont?: string; bodyFont?: string; headingSizeDesktop?: number; headingSizeMobile?: number; bannerSize?: number; paragraphSize?: number; backgroundColor?: string; textColor?: string; photoBackground?: string; vintageBackground?: string; vintagePhotoBackground?: string };
+  brand?: { logo?: Pic; headingFont?: string; bodyFont?: string; headingSizeDesktop?: number; headingSizeMobile?: number; bannerSize?: number; paragraphSize?: number; backgroundColor?: string; textColor?: string; photoBackground?: string; photoFit?: string; vintageBackground?: string; vintagePhotoBackground?: string };
 };
 type Pic = { _ref: string; url: string } | null;
 const PIC = (f: string) => `"${f}": select(defined(${f}.asset) => { "_ref": ${f}.asset._ref, "url": ${f}.asset->url, "alt": ${f}.alt, "scale": ${f}.scale, "x": ${f}.x, "y": ${f}.y })`;
@@ -132,6 +132,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </div>
             </Labelled>
           </div>
+          <Labelled label="Product photos in cards" hint="How a photo sits in its box on the front page, in the shop list and under “You may also like”. Filled, there is no frame of colour round the photo and every box is the shape of an upright photo (4 wide, 5 tall), so such a photo is shown whole; a photo of another shape has its edges cut off, and can be moved or scaled from its product. With space around, the colour under “Behind product photos” shows as a frame. Vintage pieces always keep their dark frame.">
+            <Select name="photoFit" defaultValue={b.photoFit === "framed" ? "framed" : "fill"}>
+              <option value="fill">Fill the whole box, no frame (standard)</option>
+              <option value="framed">With space around the photo, in a frame of colour</option>
+            </Select>
+          </Labelled>
         </Card>
 
         <Card>

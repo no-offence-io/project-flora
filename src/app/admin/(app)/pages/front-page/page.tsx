@@ -6,6 +6,7 @@ import { adminClient } from "@/lib/admin/sanity";
 import { requireAdmin } from "@/lib/admin/session";
 import SafeForm from "@/components/admin/safe-form";
 import { translator } from "@/lib/i18n";
+import { FRONT_ROW_CHOICES, frontRows, frontRowsLabel } from "@/lib/front-products";
 
 type Pic = { _ref: string; url: string } | null;
 type Vid = { _ref: string; url: string; filename?: string } | null;
@@ -13,6 +14,7 @@ type ValueItem = { _key: string; title?: LocalizedString; description?: Localize
 type Home = {
   hero?: { video?: Vid; videoUrl?: string; logoPosition?: string; intro?: LocalizedString };
   productsTitle?: LocalizedString;
+  productRows?: number;
   values?: { title?: LocalizedString; intro?: LocalizedString; items?: ValueItem[] };
 };
 
@@ -60,7 +62,18 @@ export default async function FrontPageEditor({ searchParams }: { searchParams: 
         <Card>
           <Subheading>Products section</Subheading>
           <div className="h-px w-full bg-black/25" />
-          <Bilingual name="productsTitle" label="Title" en={getText(h.productsTitle, "en")} no={getText(h.productsTitle, "no")} />
+          <div className="flex flex-col gap-[24px]">
+            <Bilingual name="productsTitle" label="Title" en={getText(h.productsTitle, "en")} no={getText(h.productsTitle, "no")} />
+            <Labelled label="How many products" hint="Rows are four across on a computer and a tablet. On a phone the same products sit in one row that slides sideways. “See all” always leads to the rest.">
+              <Select name="productRows" defaultValue={String(frontRows(h.productRows))}>
+                {FRONT_ROW_CHOICES.map((rows) => (
+                  <option key={rows} value={rows}>
+                    {frontRowsLabel(rows)}
+                  </option>
+                ))}
+              </Select>
+            </Labelled>
+          </div>
         </Card>
 
         <Card>
