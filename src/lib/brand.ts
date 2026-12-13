@@ -86,10 +86,13 @@ export function brandStyle(b: Brand): { style: Record<string, string>; fontHref?
   if (b.backgroundColor) style["--background"] = b.backgroundColor;
   if (b.textColor) style["--foreground"] = b.textColor;
   if (b.photoBackground) style["--photo-bg"] = b.photoBackground;
-  // Product cards read these (components/product-card): no space round the photo, the photo covers its box,
-  // and the box is the shape of an upright photo instead of the height its row would give it. That is the
+  // Product cards and the product page's gallery read these (components/product-card, product-gallery): no
+  // space round the photo, the photo covers its box, and the box is the shape of an upright photo instead of
+  // the height its row would give it. On a product's own page a phone's gallery takes that shape; from a tablet up it
+  // keeps the screen's height but is never taller than the shape: it is half the screen wide and at most 720px, so
+  // 5/4 of that is 62.5vw and at most 900px. That is the
   // standard; only "framed" leaves them unset, and the cards then fall back to the first design's numbers.
-  if (b.photoFit !== "framed") Object.assign(style, { "--card-pad-x": "0px", "--card-pad-y": "0px", "--card-fit": "cover", "--card-aspect": "4 / 5", "--card-h": "auto" });
+  if (b.photoFit !== "framed") Object.assign(style, { "--card-pad-x": "0px", "--card-pad-y": "0px", "--card-fit": "cover", "--card-aspect": "4 / 5", "--card-h": "auto", "--gallery-max-h": "min(62.5vw, 900px)" });
   if (b.vintageBackground) style["--vintage-bg"] = b.vintageBackground;
   if (b.vintagePhotoBackground) style["--vintage-photo-bg"] = b.vintagePhotoBackground;
   return { style, ...(families.length ? { fontHref: `https://fonts.googleapis.com/css2?${families.map((f) => `family=${f}`).join("&")}&display=swap` } : {}) };

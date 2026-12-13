@@ -9,6 +9,10 @@ import { mediaStyle, type MediaTransform } from "@/lib/media-transform";
 /**
  * Product image well from the Figma product page, with the black "current image" line beneath.
  * Swipe or scroll horizontally between images; the line shows which one is in view.
+ *
+ * Like the product cards, the photo covers the well edge to edge unless Settings & brand brings
+ * the frame back (--card-pad-x/-y and --card-fit, set in lib/brand); the fallbacks are the first
+ * design's space round the photo. The well's own size is the page's to give.
  */
 export default function ProductGallery({
   images: all,
@@ -40,7 +44,7 @@ function Gallery({ images, className }: { images: ({ src: string; alt: string } 
         {images.map((image, i) => (
           <div
             key={`${image.src}-${i}`}
-            className="flex h-full w-full shrink-0 snap-start items-center justify-center overflow-hidden bg-[var(--photo-bg,#f7f7f7)] px-[24px] py-[24px] md:py-[120px]"
+            className="flex h-full w-full shrink-0 snap-start items-center justify-center overflow-hidden bg-[var(--photo-bg,#f7f7f7)] px-[var(--card-pad-x,24px)] py-[var(--card-pad-y,24px)] md:py-[var(--card-pad-y,120px)]"
           >
             <div className="relative h-full w-full shrink-0" style={mediaStyle(image)}>
               <Image
@@ -49,7 +53,7 @@ function Gallery({ images, className }: { images: ({ src: string; alt: string } 
                 fill
                 sizes="(min-width: 768px) 720px, 100vw"
                 preload={i === 0}
-                className="object-contain"
+                className="[object-fit:var(--card-fit,contain)]"
               />
             </div>
           </div>

@@ -85,9 +85,9 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
         {more.length > 0 && (
           <div id="photos" className="grid grid-cols-1 gap-[24px] px-[24px] md:grid-cols-4 md:gap-[42px] md:px-[42px]">
             {more.map((image) => (
-              <div key={image.src} className="flex aspect-[4/5] w-full items-center justify-center overflow-hidden bg-[var(--photo-bg,#f7f7f7)] p-[24px]">
+              <div key={image.src} className="flex aspect-[4/5] w-full items-center justify-center overflow-hidden bg-[var(--photo-bg,#f7f7f7)] p-[var(--card-pad-x,24px)]">
                 <div className="relative h-full w-full shrink-0" style={mediaStyle(image)}>
-                  <Image src={image.src} alt={image.alt} fill sizes="(min-width: 768px) 25vw, 100vw" className="object-contain" />
+                  <Image src={image.src} alt={image.alt} fill sizes="(min-width: 768px) 25vw, 100vw" className="[object-fit:var(--card-fit,contain)]" />
                 </div>
               </div>
             ))}
@@ -109,13 +109,17 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
         Top screen: on desktop the navbar, gallery and details fill the viewport. Details longer than
         that (a long description, the measurements opened) make the block taller instead of running
         under what follows, and the gallery, one viewport less the navbar's 48px, stays in view
-        while they scroll past. Mobile keeps the fixed Figma heights.
+        while they scroll past. Mobile keeps the fixed Figma heights, except the gallery when the
+        shop's photos fill their boxes (--card-h, --card-aspect; see ProductCard): it is then the
+        shape of an upright photo, so the photo is shown whole. On desktop the filled gallery is
+        never taller than that shape either (--gallery-max-h), or a tall, narrow screen such as an
+        upright tablet would cut most of the photo away.
       */}
       <div className="flex flex-col gap-[24px] md:min-h-screen md:gap-0">
         <Navbar tone="dark" />
         <ProductColourProvider>
           <section className="flex flex-col gap-[24px] md:flex-1 md:flex-row md:gap-0">
-            <div className="h-[386px] w-full md:sticky md:top-0 md:h-[calc(100vh-48px)] md:w-1/2 md:max-w-[720px] md:shrink-0 md:self-start">
+            <div data-gallery className="h-[var(--card-h,386px)] w-full [aspect-ratio:var(--card-aspect,auto)] md:sticky md:top-0 md:h-[calc(100vh-48px)] md:max-h-[var(--gallery-max-h,none)] md:w-1/2 md:max-w-[720px] md:shrink-0 md:self-start md:[aspect-ratio:auto]">
               <ProductGallery images={product.images} colours={product.colors} />
             </div>
             <div id="details" className="md:contents">

@@ -30,7 +30,7 @@ export type Brand = {
   textColor?: string;
   /** Behind product photos in cards, slideshows and the gallery (default #f7f7f7). */
   photoBackground?: string;
-  /** How a product photo sits in its card: unset is the standard, edge to edge with no frame of background round it; "framed" is the first design, with space around the photo. */
+  /** How a product photo sits in its card and in the product page's gallery: unset is the standard, edge to edge with no frame of background round it; "framed" is the first design, with space around the photo. */
   photoFit?: "framed";
   /** The vintage section's and Vintage page's paper (default #f4f1ea). */
   vintageBackground?: string;
